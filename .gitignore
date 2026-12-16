@@ -1,0 +1,12 @@
+# FolderLock runtime data (vault registry, logs) — never commit
+gongj/FolderLock/data/
+**/data/*.log
+**/data/vaults.xml
+
+# Local scratch, test fixtures, and editor files
+_work/
+_publish/
+tests/
+*.user
+*.suo
+.vs/
