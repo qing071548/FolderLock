@@ -73,6 +73,11 @@ namespace FolderLock.Core
             return (attrs & 0x400) != 0;
         }
 
+        public static uint GetAttributesRaw(string path)
+        {
+            return GetFileAttributesW(Long(path));
+        }
+
         public static void Move(string source, string destination)
         {
             if (!MoveFileExW(Long(source), Long(destination), 0))

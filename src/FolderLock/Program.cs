@@ -5,6 +5,7 @@ using System.Threading;
 using System.Windows.Forms;
 using FolderLock.Core;
 using FolderLock.Guard;
+using FolderLock.Interop;
 using FolderLock.UI;
 
 namespace FolderLock
@@ -38,7 +39,18 @@ namespace FolderLock
                 }
                 catch { return 1; }
             }
+            if (mode == "--register-shell" || mode == "--unregister-shell")
+            {
+                try
+                {
+                    if (mode == "--register-shell") ShellIntegration.Enable();
+                    else ShellIntegration.Unregister();
+                    return 0;
+                }
+                catch { return 1; }
+            }
 
+            ShellCommand shellCommand = ShellCommand.TryParse(args);
             bool startHidden = mode == "--background";
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
@@ -47,6 +59,33 @@ namespace FolderLock
             string appDir = GuardConfig.AppDir;
             string dataDir = GuardConfig.DataDir;
             AppLog.Init(dataDir);
+
+            try
+            {
+                if (ShellIntegration.EnsureRegistered())
+                    AppLog.Info("Explorer context menu and .flock file association registered");
+            }
+            catch (Exception ex)
+            {
+                // A locked-down registry must never stop encryption from working.
+                AppLog.Error("Could not register Explorer context menu", ex);
+            }
+
+            if (shellCommand != null)
+            {
+                try
+                {
+                    ShellCommandQueue.Enqueue(dataDir, shellCommand);
+                }
+                catch (Exception ex)
+                {
+                    AppLog.Error("Could not queue Explorer command", ex);
+                    if (!startHidden)
+                        MessageBox.Show("FolderLock 无法接收右键菜单操作：\n" + ex.Message,
+                            "FolderLock", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                    return 1;
+                }
+            }
 
             bool createdNew;
             Mutex mutex = new Mutex(true, GuardConfig.MutexName, out createdNew);

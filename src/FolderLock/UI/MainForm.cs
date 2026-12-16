@@ -14,6 +14,7 @@ namespace FolderLock.UI
     public sealed class MainForm : Form
     {
         private readonly VaultManager _manager;
+        private readonly FileVaultManager _fileVault;
         private readonly ExplorerMonitor _monitor;
         private readonly EventWaitHandle _showEvent;
         private readonly EventWaitHandle _exitEvent;
@@ -24,6 +25,7 @@ namespace FolderLock.UI
         private readonly FlowLayoutPanel _list;
         private readonly EmptyStatePanel _empty;
         private readonly FlatButton _addButton;
+        private readonly FlatButton _addFileButton;
         private readonly Label _footer;
         private readonly Label _footer2;
         private readonly ToolTip _toolTip = new ToolTip();
@@ -40,11 +42,13 @@ namespace FolderLock.UI
         private bool _layingOutCards;
         private bool _startHidden;
         private bool _backgroundMode;
+        private bool _shellCommandBusy;
 
         public MainForm(VaultManager manager, EventWaitHandle showEvent, EventWaitHandle exitEvent, bool startHidden)
         {
             if (manager == null) throw new ArgumentNullException("manager");
             _manager = manager;
+            _fileVault = new FileVaultManager(manager);
             _showEvent = showEvent;
             _exitEvent = exitEvent;
             _startHidden = startHidden;
@@ -93,6 +97,13 @@ namespace FolderLock.UI
             _addButton.Font = Theme.Font(9.5f, FontStyle.Bold);
             _addButton.Click += delegate { OpenAddFlow(); };
             Controls.Add(_addButton);
+
+            _addFileButton = FlatButton.SecondaryButton("＋ 加密文件");
+            _addFileButton.Bounds = new Rectangle(640 - 24 - 144 - 8 - 120, 154, 120, 38);
+            _addFileButton.Radius = 11;
+            _addFileButton.Font = Theme.Font(9.5f, FontStyle.Bold);
+            _addFileButton.Click += delegate { OpenAddFileFlow(); };
+            Controls.Add(_addFileButton);
 
             _list = new FlowLayoutPanel();
             _list.Location = new Point(24, 224);
@@ -198,7 +209,16 @@ namespace FolderLock.UI
             _started = true;
             RefreshList();
             _monitor.Start();
-            try { BeginInvoke(new MethodInvoker(RunStartupRecovery)); } catch { }
+            bool launchHidden = _startHidden;
+            try
+            {
+                BeginInvoke(new MethodInvoker(delegate
+                {
+                    RunStartupRecovery();
+                    if (!launchHidden) ProcessPendingShellCommands();
+                }));
+            }
+            catch { }
             if (_startHidden)
             {
                 _startHidden = false;
@@ -219,6 +239,7 @@ namespace FolderLock.UI
             int margin = 24;
             int contentWidth = Math.Max(400, ClientSize.Width - margin * 2);
             _addButton.Left = Math.Max(margin + 160, ClientSize.Width - margin - _addButton.Width);
+            _addFileButton.Left = Math.Max(margin + 160, _addButton.Left - _addFileButton.Width - 8);
 
             int footer2Top = Math.Max(652, ClientSize.Height - 48);
             _footer2.Bounds = new Rectangle(margin, footer2Top, contentWidth, 24);
@@ -466,6 +487,14 @@ namespace FolderLock.UI
                 catch { }
                 if (picker.ShowDialog(this) != DialogResult.OK) return;
                 string folder = FsUtil.Normalize(picker.SelectedPath);
+                ProtectFolder(folder);
+            }
+        }
+
+        private void ProtectFolder(string folder)
+        {
+            try
+            {
                 PromptDialog prompt = new PromptDialog(
                     "保护文件夹",
                     "设置密码后，文件夹的内容会立即加密；\n以后每次打开都需要输入密码。",
@@ -478,6 +507,222 @@ namespace FolderLock.UI
                     _tray.ShowBalloonTip(2800, "FolderLock", "已加密并保护：" + folder, ToolTipIcon.Info);
                     RefreshList();
                 }
+            }
+            catch (Exception ex)
+            {
+                AppLog.Error("Protect folder failed for " + folder, ex);
+                MessageBox.Show(this, "无法保护文件夹：\n" + ex.Message, "FolderLock", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
+        }
+
+        private void OpenAddFileFlow()
+        {
+            using (OpenFileDialog picker = new OpenFileDialog())
+            {
+                picker.Title = "选择要加密的文件";
+                picker.Filter = "所有文件 (*.*)|*.*";
+                picker.CheckFileExists = true;
+                picker.Multiselect = false;
+                try
+                {
+                    string docs = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
+                    if (Directory.Exists(docs)) picker.InitialDirectory = docs;
+                }
+                catch { }
+                if (picker.ShowDialog(this) != DialogResult.OK) return;
+                string file;
+                try { file = FsUtil.Normalize(picker.FileName); }
+                catch (Exception ex)
+                {
+                    MessageBox.Show(this, "无法读取所选文件：\n" + ex.Message, "FolderLock", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                    return;
+                }
+                if (FileVaultManager.IsContainerPath(file)) UnlockFileContainer(file);
+                else ProtectFile(file);
+            }
+        }
+
+        private void ProtectFile(string file)
+        {
+            try
+            {
+                if (String.IsNullOrWhiteSpace(file))
+                    throw new VaultOperationException("文件路径为空。");
+                string norm = FsUtil.Normalize(file);
+                if (FileVaultManager.IsContainerPath(norm))
+                {
+                    UnlockFileContainer(norm);
+                    return;
+                }
+                if (FsUtil.DirectoryExists(norm))
+                    throw new VaultOperationException("请选择一个文件，而不是文件夹。");
+                if (!File.Exists(FsUtil.Long(norm)))
+                    throw new VaultOperationException("文件不存在： " + norm);
+                PromptDialog prompt = new PromptDialog(
+                    "加密文件",
+                    "设置密码后，这个文件会被加密为旁边的 .flock 容器；\n原文件会被移除，之后只有输入密码才能恢复。",
+                    norm, "文件：", "设置密码", true, true, "加密并保护",
+                    "密码至少 6 个字符；密码不会被保存，请务必牢记。",
+                    delegate(string pwd, string confirm) { _fileVault.EncryptFile(norm, pwd); });
+                if (prompt.ShowDialog(this) == DialogResult.OK)
+                {
+                    string container = FileVaultManager.ContainerPathFor(norm);
+                    AppLog.Info("Encrypted file " + norm + " -> " + container);
+                    try { _tray.ShowBalloonTip(2800, "FolderLock", "文件已加密：" + container, ToolTipIcon.Info); } catch { }
+                    MessageBox.Show(this,
+                        "文件已加密。\n\n原文件已被移除，并创建了加密容器：\n" + container +
+                        "\n\n以后双击 .flock 文件，或在资源管理器中右键选择“用 FolderLock 解密并打开”，输入密码即可恢复原文件。",
+                        "FolderLock", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    RefreshList();
+                }
+            }
+            catch (Exception ex)
+            {
+                AppLog.Error("Encrypt file flow failed for " + file, ex);
+                MessageBox.Show(this, "无法加密文件：\n" + ex.Message, "FolderLock", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
+        }
+
+        private void UnlockFileContainer(string container)
+        {
+            try
+            {
+                if (String.IsNullOrWhiteSpace(container))
+                    throw new VaultOperationException("加密文件路径为空。");
+                string norm = FsUtil.Normalize(container);
+                if (!FileVaultManager.IsContainerPath(norm))
+                    throw new VaultOperationException("这不是 FolderLock 加密文件（扩展名必须是 .flock）。");
+                if (!File.Exists(FsUtil.Long(norm)))
+                    throw new VaultOperationException("加密文件不存在： " + norm);
+                string restoredPath = null;
+                PromptDialog prompt = new PromptDialog(
+                    "解锁文件",
+                    "这个文件已加密。输入正确密码后会恢复原文件并自动打开；\n解密完成后，.flock 加密容器会被移除。",
+                    norm, "文件：", "密码", false, false, "解锁并打开", "",
+                    delegate(string pwd, string confirm) { restoredPath = _fileVault.UnlockFile(norm, pwd); });
+                if (prompt.ShowDialog(this) == DialogResult.OK)
+                {
+                    AppLog.Info("Decrypted file " + norm + " -> " + restoredPath);
+                    if (!String.IsNullOrEmpty(restoredPath))
+                    {
+                        try
+                        {
+                            ProcessStartInfo info = new ProcessStartInfo();
+                            info.FileName = restoredPath;
+                            info.UseShellExecute = true;
+                            Process.Start(info);
+                        }
+                        catch (Exception ex)
+                        {
+                            AppLog.Error("Could not open decrypted file " + restoredPath, ex);
+                            MessageBox.Show(this, "文件已经解密并恢复到原位置，但无法自动打开：\n\n" + restoredPath +
+                                "\n\n" + ex.Message, "FolderLock", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                        }
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                AppLog.Error("Decrypt file flow failed for " + container, ex);
+                MessageBox.Show(this, "无法解密文件：\n" + ex.Message, "FolderLock", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
+        }
+
+        private void ProcessPendingShellCommands()
+        {
+            if (IsDisposed || !IsHandleCreated || _shellCommandBusy) return;
+            _shellCommandBusy = true;
+            try
+            {
+                while (!IsDisposed)
+                {
+                    ShellCommand[] commands;
+                    try { commands = ShellCommandQueue.Drain(_manager.DataDirectory); }
+                    catch (Exception ex)
+                    {
+                        AppLog.Error("Could not read queued Explorer commands", ex);
+                        break;
+                    }
+                    if (commands == null || commands.Length == 0) break;
+                    foreach (ShellCommand command in commands)
+                    {
+                        if (IsDisposed) return;
+                        try { HandleShellCommand(command); }
+                        catch (Exception ex)
+                        {
+                            AppLog.Error("Explorer command failed", ex);
+                            MessageBox.Show(this, "无法完成右键菜单操作：\n" + ex.Message,
+                                "FolderLock", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                        }
+                    }
+                }
+            }
+            finally { _shellCommandBusy = false; }
+        }
+
+        private void HandleShellCommand(ShellCommand command)
+        {
+            if (command == null) return;
+            string raw = command.Path ?? "";
+            if (command.Kind == ShellCommandKind.EncryptFolder)
+            {
+                if (String.IsNullOrWhiteSpace(raw))
+                {
+                    MessageBox.Show(this, "右键菜单没有提供文件夹路径。", "FolderLock", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    return;
+                }
+                string folder;
+                try { folder = FsUtil.Normalize(raw); }
+                catch (Exception ex)
+                {
+                    MessageBox.Show(this, "文件夹路径无效：\n" + ex.Message, "FolderLock", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    return;
+                }
+                if (!Directory.Exists(FsUtil.Long(folder)))
+                {
+                    MessageBox.Show(this, "这个文件夹已经不存在：\n" + folder, "FolderLock", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    return;
+                }
+                if (_manager.MatchProtectedPath(folder) != null || _manager.GetStatus(folder) != VaultStatus.NotConfigured)
+                {
+                    MessageBox.Show(this, "这个文件夹已经受到 FolderLock 保护，无需重复加密：\n" + folder,
+                        "FolderLock", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    return;
+                }
+                ProtectFolder(folder);
+                return;
+            }
+
+            if (String.IsNullOrWhiteSpace(raw))
+            {
+                MessageBox.Show(this, "右键菜单没有提供文件路径。", "FolderLock", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+            string file;
+            try { file = FsUtil.Normalize(raw); }
+            catch (Exception ex)
+            {
+                MessageBox.Show(this, "文件路径无效：\n" + ex.Message, "FolderLock", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+            if (!File.Exists(FsUtil.Long(file)))
+            {
+                MessageBox.Show(this, "这个文件已经不存在：\n" + file, "FolderLock", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
+            if (command.Kind == ShellCommandKind.UnlockFile || FileVaultManager.IsContainerPath(file))
+            {
+                if (!FileVaultManager.IsContainerPath(file))
+                {
+                    MessageBox.Show(this, "这个文件不是 FolderLock 加密文件（扩展名必须是 .flock）。", "FolderLock",
+                        MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    return;
+                }
+                UnlockFileContainer(file);
+            }
+            else
+            {
+                ProtectFile(file);
             }
         }
 
@@ -630,6 +875,7 @@ namespace FolderLock.UI
             if (WindowState == FormWindowState.Minimized) WindowState = FormWindowState.Normal;
             Activate();
             BringToFront();
+            ProcessPendingShellCommands();
         }
 
         private void ApplyBackgroundMode()

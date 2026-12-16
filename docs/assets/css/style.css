@@ -866,7 +866,7 @@ h2 .dim { color: var(--muted-2); }
   letter-spacing: -.025em;
 }
 
-.feature-card--wide h3 { font-size: clamp(1.45rem, 2.2vw, 1.8rem); }
+.feature-card--wide h3, .feature-card--full h3 { font-size: clamp(1.45rem, 2.2vw, 1.8rem); }
 .feature-card--sm h3 { margin: 12px 0 10px; font-size: 1.12rem; letter-spacing: -.015em; }
 
 .feature-card p {
@@ -878,6 +878,170 @@ h2 .dim { color: var(--muted-2); }
 }
 
 .feature-card--sm p { font-size: .88rem; line-height: 1.82; }
+
+/* v1.3: single-file encryption + Explorer context menu feature */
+
+.feature-card--full {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(330px, .95fr);
+  gap: 46px;
+  align-items: center;
+  min-height: 0;
+  padding: 34px 36px;
+}
+
+.file-feature-copy { min-width: 0; }
+.file-feature-copy h3 { margin-top: 20px; }
+.file-feature-copy p { max-width: 36em; }
+
+.file-feature-demo {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+  min-width: 0;
+  padding: 22px 22px 20px;
+  border: 1px solid rgba(152, 138, 255, .18);
+  border-radius: 20px;
+  background: linear-gradient(155deg, rgba(16, 21, 48, .78), rgba(7, 10, 26, .68));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .05), 0 20px 46px rgba(2, 4, 18, .22);
+  overflow: hidden;
+}
+
+.file-feature-demo::before {
+  content: "";
+  position: absolute;
+  inset: -40% -20% auto auto;
+  width: 250px;
+  height: 250px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(124, 108, 255, .2), transparent 66%);
+  pointer-events: none;
+}
+
+.demo-file {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  z-index: 1;
+}
+
+.demo-file-icon {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  flex: none;
+  border: 1px solid rgba(255, 255, 255, .12);
+  border-radius: 11px;
+  background: rgba(130, 112, 255, .16);
+  color: #d7ceff;
+  font-size: 17px;
+}
+
+.demo-file strong, .demo-flock strong {
+  display: block;
+  font-family: var(--font-mono);
+  font-size: .8rem;
+  font-weight: 600;
+  letter-spacing: -.01em;
+  color: #f2f0ff;
+  overflow-wrap: anywhere;
+}
+
+.demo-file div > span, .demo-flock div > span {
+  display: block;
+  margin-top: 3px;
+  color: var(--muted-2);
+  font-size: .71rem;
+}
+
+.demo-menu {
+  position: relative;
+  z-index: 2;
+  width: min(100%, 290px);
+  margin: 2px 0 0 30px;
+  padding: 7px;
+  border: 1px solid rgba(255, 255, 255, .1);
+  border-radius: 14px;
+  background: rgba(8, 11, 28, .88);
+  box-shadow: 0 16px 34px rgba(0, 0, 0, .28);
+}
+
+.demo-menu-row {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 32px;
+  padding: 7px 10px;
+  border-radius: 8px;
+  color: var(--muted-2);
+  font-size: .76rem;
+  line-height: 1.35;
+}
+
+.demo-menu-row .icon { flex: none; font-size: 15px; }
+
+.demo-menu-row.is-active {
+  border: 1px solid rgba(161, 144, 255, .34);
+  background: linear-gradient(90deg, rgba(124, 105, 255, .3), rgba(184, 120, 255, .12));
+  color: #fff;
+}
+
+.demo-menu-row.is-active > span {
+  margin-left: auto;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, .1);
+  color: #d9d0ff;
+  font-size: .6rem;
+  white-space: nowrap;
+}
+
+.demo-convert {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-left: 12px;
+  color: #9d8cff;
+}
+
+.demo-convert::before, .demo-convert::after {
+  content: "";
+  width: 34px;
+  height: 1px;
+  background: rgba(157, 140, 255, .28);
+}
+
+.demo-arrow { font-size: 1rem; line-height: 1; }
+
+.demo-flock {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  align-self: flex-end;
+  gap: 12px;
+  max-width: 100%;
+  padding: 13px 16px;
+  border: 1px solid rgba(143, 228, 198, .26);
+  border-radius: 16px;
+  background: linear-gradient(140deg, rgba(21, 45, 58, .72), rgba(10, 18, 34, .74));
+}
+
+.demo-flock-icon {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  flex: none;
+  border-radius: 11px;
+  background: rgba(112, 222, 185, .12);
+  color: #8fe4c6;
+  font-size: 18px;
+}
 
 .feature-number {
   margin-top: 22px;
@@ -2098,6 +2262,7 @@ h2 .dim { color: var(--muted-2); }
   .feature-card--wide { grid-column: 1 / -1; min-height: 338px; }
   .feature-card--side { min-height: 318px; }
   .feature-card--sm { min-height: 284px; }
+  .feature-card--full { grid-template-columns: 1fr; gap: 28px; padding: 32px 30px; }
 
   .gallery-grid { grid-template-columns: 1fr; gap: 32px; }
   .gallery-copy > p { max-width: 45em; }
@@ -2217,8 +2382,8 @@ h2 .dim { color: var(--muted-2); }
 
   .features { padding-top: 78px; }
   .bento { grid-template-columns: 1fr; gap: 14px; }
-  .feature-card, .feature-card--wide, .feature-card--side, .feature-card--sm { grid-column: auto; min-height: 0; padding: 24px 22px 23px; border-radius: 22px; }
-  .feature-card--wide h3 { font-size: 1.45rem; }
+  .feature-card, .feature-card--wide, .feature-card--side, .feature-card--sm, .feature-card--full { grid-column: auto; min-height: 0; padding: 24px 22px 23px; border-radius: 22px; }
+  .feature-card--wide h3, .feature-card--full h3 { font-size: 1.45rem; }
   .feature-card h3 { margin-top: 18px; }
   .feature-number { margin-top: 17px; }
   .cipher-flow { padding-top: 25px; flex-wrap: wrap; gap: 8px; }
@@ -2226,6 +2391,7 @@ h2 .dim { color: var(--muted-2); }
   .cipher-arrow { display: none; }
   .cipher-chip--cipher { flex: 1 1 150px; }
   .flow-mini { padding-top: 24px; }
+  .file-feature-demo { padding: 18px 16px 17px; }
 
   .step { padding: 25px 22px 23px; border-radius: 22px; }
   .steps-note { padding: 14px 15px; }
@@ -2305,8 +2471,14 @@ h2 .dim { color: var(--muted-2); }
   .tab-desc { font-size: .74rem; }
   .cipher-chip { font-size: .65rem; padding: 9px 10px; }
   .feature-card--wide h3 { font-size: 1.34rem; }
+  .feature-card--full h3 { font-size: 1.34rem; }
   .feature-card p { font-size: .88rem; }
   .feature-card--sm p { font-size: .86rem; }
+  .file-feature-demo { gap: 9px; padding: 16px 13px 15px; border-radius: 17px; }
+  .demo-menu { width: 100%; margin-left: 0; padding: 6px; }
+  .demo-menu-row { min-height: 30px; padding: 7px 8px; gap: 7px; font-size: .7rem; }
+  .demo-flock { align-self: stretch; padding: 12px 13px; gap: 10px; }
+  .demo-file strong, .demo-flock strong { font-size: .75rem; }
   .step p { font-size: .87rem; }
   .flow-step { padding: 7px 8px; font-size: .71rem; }
 

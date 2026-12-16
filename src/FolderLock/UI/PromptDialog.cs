@@ -117,6 +117,12 @@ namespace FolderLock.UI
 
         public PromptDialog(string title, string description, string folderPath, string passwordLabel,
             bool confirmField, bool enforceMinLength, string primaryText, string hint, Action<string, string> attempt)
+            : this(title, description, folderPath, "文件夹：", passwordLabel, confirmField, enforceMinLength, primaryText, hint, attempt)
+        {
+        }
+
+        public PromptDialog(string title, string description, string itemPath, string pathPrefix, string passwordLabel,
+            bool confirmField, bool enforceMinLength, string primaryText, string hint, Action<string, string> attempt)
         {
             _attempt = attempt;
             _confirmField = confirmField;
@@ -160,10 +166,10 @@ namespace FolderLock.UI
             y += descH + 12;
 
             PathPill pathLabel = new PathPill();
-            pathLabel.Text = "文件夹：" + folderPath;
+            pathLabel.Text = (pathPrefix ?? "") + itemPath;
             pathLabel.Font = Theme.Font(8.5f, FontStyle.Regular);
             pathLabel.Bounds = new Rectangle(left, y, contentW, 32);
-            _toolTip.SetToolTip(pathLabel, folderPath);
+            _toolTip.SetToolTip(pathLabel, itemPath);
             Controls.Add(pathLabel);
             y += 32 + 18;
 
