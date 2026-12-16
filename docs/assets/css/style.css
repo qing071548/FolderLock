@@ -1,6 +1,6 @@
 /* ==========================================================================
    FolderLock — Official website
-   Aurora Edition / v1.2
+   Aurora Edition / v1.0.0
    Zero external dependencies • system fonts • fully local assets
    ========================================================================== */
 
@@ -879,7 +879,7 @@ h2 .dim { color: var(--muted-2); }
 
 .feature-card--sm p { font-size: .88rem; line-height: 1.82; }
 
-/* v1.3: single-file encryption + Explorer context menu feature */
+/* v1.0.0: single-file encryption + Explorer context menu feature */
 
 .feature-card--full {
   grid-column: 1 / -1;
