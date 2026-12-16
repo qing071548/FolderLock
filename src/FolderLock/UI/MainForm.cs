@@ -13,6 +13,8 @@ namespace FolderLock.UI
 {
     public sealed class MainForm : Form
     {
+        private const string WebsiteUrl = "https://qing071548.github.io/FolderLock/";
+
         private readonly VaultManager _manager;
         private readonly FileVaultManager _fileVault;
         private readonly ExplorerMonitor _monitor;
@@ -26,6 +28,7 @@ namespace FolderLock.UI
         private readonly EmptyStatePanel _empty;
         private readonly FlatButton _addButton;
         private readonly FlatButton _addFileButton;
+        private readonly FlatButton _websiteButton;
         private readonly Label _footer;
         private readonly Label _footer2;
         private readonly ToolTip _toolTip = new ToolTip();
@@ -102,10 +105,17 @@ namespace FolderLock.UI
             _addFileButton.Bounds = new Rectangle(640 - 24 - 144 - 8 - 120, 154, 120, 38);
             _addFileButton.Radius = 11;
             _addFileButton.Font = Theme.Font(9.5f, FontStyle.Bold);
-            _addFileButton.Click += delegate { OpenAddFileFlow(); };
-            Controls.Add(_addFileButton);
+        _addFileButton.Click += delegate { OpenAddFileFlow(); };
+        Controls.Add(_addFileButton);
 
-            _list = new FlowLayoutPanel();
+        _websiteButton = FlatButton.SoftButton("访问官网 ↗");
+        _websiteButton.Bounds = new Rectangle(112, 154, 112, 38);
+        _websiteButton.Radius = 11;
+        _websiteButton.Font = Theme.Font(9.5f, FontStyle.Bold);
+        _websiteButton.Click += delegate { OpenWebsite(); };
+        Controls.Add(_websiteButton);
+
+        _list = new FlowLayoutPanel();
             _list.Location = new Point(24, 224);
             _list.Size = new Size(592, 416);
             _list.FlowDirection = FlowDirection.TopDown;
@@ -240,6 +250,7 @@ namespace FolderLock.UI
             int contentWidth = Math.Max(400, ClientSize.Width - margin * 2);
             _addButton.Left = Math.Max(margin + 160, ClientSize.Width - margin - _addButton.Width);
             _addFileButton.Left = Math.Max(margin + 160, _addButton.Left - _addFileButton.Width - 8);
+            _websiteButton.Left = Math.Max(margin + 160, _addFileButton.Left - _websiteButton.Width - 8);
 
             int footer2Top = Math.Max(652, ClientSize.Height - 48);
             _footer2.Bounds = new Rectangle(margin, footer2Top, contentWidth, 24);
@@ -539,6 +550,23 @@ namespace FolderLock.UI
                 }
                 if (FileVaultManager.IsContainerPath(file)) UnlockFileContainer(file);
                 else ProtectFile(file);
+            }
+        }
+
+        private void OpenWebsite()
+        {
+            try
+            {
+                Process.Start(new ProcessStartInfo
+                {
+                    FileName = WebsiteUrl,
+                    UseShellExecute = true
+                });
+            }
+            catch (Exception ex)
+            {
+                AppLog.Error("Opening website failed", ex);
+                MessageBox.Show(this, "无法打开官网：\n" + ex.Message, "FolderLock", MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
         }
 

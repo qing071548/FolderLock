@@ -407,6 +407,19 @@ namespace FolderLock.UI
             return b;
         }
 
+        public static FlatButton SoftButton(string text)
+        {
+            FlatButton b = new FlatButton();
+            b.Text = text;
+            b.BackColor = Theme.PrimarySoft;
+            b.ForeColor = Theme.PrimaryDark;
+            b.HoverFill = Color.FromArgb(227, 231, 255);
+            b.PressFill = Color.FromArgb(216, 221, 255);
+            b.NormalBorder = Color.FromArgb(218, 224, 255);
+            b.HoverBorder = Color.FromArgb(190, 199, 250);
+            return b;
+        }
+
         public static FlatButton DangerSecondaryButton(string text)
         {
             FlatButton b = SecondaryButton(text);
