@@ -439,6 +439,40 @@
   });
 
   /* ---------------------------------------------------------------------
+     Luminous 3D scene: pointer parallax for the floating glass objects
+  --------------------------------------------------------------------- */
+  const sceneBg = $('.scene-bg');
+  if (sceneBg && finePointer && !reduceMotion) {
+    let sceneQueued = false;
+    let sceneX = 0;
+    let sceneY = 0;
+
+    const paintScene = () => {
+      sceneQueued = false;
+      sceneBg.style.setProperty('--px', sceneX.toFixed(3));
+      sceneBg.style.setProperty('--py', sceneY.toFixed(3));
+    };
+
+    window.addEventListener('pointermove', (event) => {
+      if (event.pointerType && event.pointerType !== 'mouse') return;
+      sceneX = Math.max(-1, Math.min(1, (event.clientX / window.innerWidth - 0.5) * 2));
+      sceneY = Math.max(-1, Math.min(1, (event.clientY / window.innerHeight - 0.5) * 2));
+      if (sceneQueued) return;
+      sceneQueued = true;
+      window.requestAnimationFrame(paintScene);
+    }, { passive: true });
+
+    document.documentElement.addEventListener('mouseleave', () => {
+      sceneX = 0;
+      sceneY = 0;
+      if (!sceneQueued) {
+        sceneQueued = true;
+        window.requestAnimationFrame(paintScene);
+      }
+    });
+  }
+
+  /* ---------------------------------------------------------------------
      Small niceties
   --------------------------------------------------------------------- */
   /* Keep footer year current if an element opts in with [data-current-year]. */
