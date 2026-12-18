@@ -1,53 +1,71 @@
-﻿# FolderLock 官网（v1.0.0 基础版 · Luminous 3D）
+# FolderLock 官网（v1.0.0 基础版 · Luminous 3D + 宣传片）
 
-本目录是 FolderLock 官网的静态站点源码，也是 GitHub Pages 的发布目录。
+纯静态单页官网：无构建步骤、无后端、无第三方字体或 CDN，所有资源都在本目录内。包含 Luminous 浅色 3D 官网首页、独立使用说明页和按设备自动切换的 4K 60fps 宣传片。
 
-**在线地址：** <https://qing071548.github.io/FolderLock/>
-
-纯静态官网：无构建步骤、无后端、无第三方字体或 CDN，所有资源都在本目录内。
-
-v1.0.0 基础版在极光主视觉之上集成了「单文件加密」「资源管理器右键菜单」和主界面的「访问官网 ↗」按钮；这是新的起点，后续更新将在此基础上继续迭代。
-
-官网已升级为 Luminous 浅色 3D 玻璃视觉：用浅色渐变天空、磨砂玻璃卡片、立体光球与光环替代原来的暗色底，并保留指针视差、滚动显现、卡片倾斜、页签与截图灯箱等交互动效。视觉覆盖层在 `assets/css/luminous.css`，并已同步到 GitHub Pages。
-
-大标题（首屏 h1、各章节 h2 与下载区标题）已整体收紧字号，首屏的“钥匙。”外加了渐变色和一笔手绘感下划线，避免标题压过正文与界面展示。
-
-原来的纯文本使用说明已改为独立的阅读页面 `guide.html`：保留 README 的全部内容，同时加入目录、步骤卡片、玻璃提示框、命令复制按钮与移动端折叠目录。首页的“使用说明”“后台守护服务”和“安全与边界”入口均指向该页面，并在新标签页打开；说明页顶部另有“返回主页”按钮。`downloads/README.md` 仍原样保留供纯文本阅读，但页面上的说明链接不再指向它。
+> 线上地址：[FolderLock 官网](https://qing071548.github.io/FolderLock/) · 仓库：[qing071548/FolderLock](https://github.com/qing071548/FolderLock)。`main` 分支的 `docs/` 目录是 GitHub Pages 发布源，本目录与它保持同步。
 
 ## 本地查看
 
-直接双击 `index.html` 即可打开，无需安装依赖；已完成本地自动化回归、链接检查与 SHA-256 核对。
-
-如需与线上一致的本地地址，可在仓库根目录运行：
+请通过本地 HTTP 服务打开（不要直接 `file://` 双击打开，浏览器会限制加密视频的 `fetch`）：
 
 ```powershell
-python -m http.server 8765 --bind 127.0.0.1 --directory docs
+python -m http.server 8767 --bind 127.0.0.1 --directory gongj\website
 ```
 
-然后打开 `http://127.0.0.1:8765/`。
+然后打开：
 
-使用说明页面：`http://127.0.0.1:8765/guide.html`。
+- 首页（含宣传片）：`http://127.0.0.1:8767/#film`
+- 使用说明页：`http://127.0.0.1:8767/guide.html`
 
-## 部署
+## 宣传片：按设备自动切换 + 播放保护
 
-仓库 `main` 分支的 `docs/` 目录是 GitHub Pages 的发布源，更新并推送到 `main` 后会自动重新发布。也可以把本目录（或 `gongj\FolderLock-website.zip` 解压后的内容）原样上传到任意静态托管，入口为 `index.html`，下载文件位于 `downloads/`。
+- **电脑端**（桌面 UA，宽度 > 760px）自动显示并静音播放横版 16:9 4K 60fps 宣传片；不显示、也不请求竖版。
+- **手机端**（手机 UA、触摸平板，或宽度 ≤ 760px）自动显示并静音播放竖版 9:16 4K 60fps 宣传片；不显示、也不请求横版。
+- 播放器按当前设备切换时会释放旧版本并载入新版本；同时只请求当前设备对应的加密数据文件。
+- 加载时展示进度和转圈提示；自动播放被浏览器策略拦截时出现「点击播放」大按钮；自定义播放/暂停、拖动进度、静音开关和全屏按钮；关闭原生下载、画中画、投屏/远程播放，并拦截右键、拖拽和复制。
+- 播放画面不叠加标题水印，也不显示片长/画质/适配卡片、设备状态胶囊、片下说明或保护提示文字，只保留视频本身和播放控件。
+- 底部控制条（播放/暂停、时间、进度条、静音、全屏）在播放过程中空闲 2 秒后自动淡出隐藏；移动鼠标或触摸屏幕、键盘聚焦、暂停或拖动进度时重新显示。暂停时控制条保持显示；继续播放后重新开始 2 秒计时。
 
-GitHub Pages 目标地址已写进 `index.html`：`canonical`、`og:url` 使用 `https://qing071548.github.io/FolderLock/`，`og:image` 与 `twitter:image` 使用该地址下的 `assets/img/og-cover.png` 绝对 URL。以后如果绑定自定义域名，请同步更新这几处地址。目前没有写入统计代码或外部追踪。
+### 播放保护做到什么程度
+
+视频源文件不会直接放在网站里供下载。页面使用两份 XOR 混淆后的 `.bin`（每份都有 4096 字节随机重复密钥）：
+
+| 版本 | 文件 | 大小 | 原始分辨率/帧率 | 混淆文件 SHA-256 |
+| --- | --- | --- | --- | --- |
+| 电脑端 横版 | `assets/video/promo-desktop.bin` | 96,359,796 B | 3840×2160 / 60fps | `DF967D30446B425F9B0B09283D0B402E917C4E556F565467E4965C46A44B010F` |
+| 手机端 竖版 | `assets/video/promo-mobile.bin` | 79,006,092 B | 2160×3840 / 60fps | `0F65D1126DDA4CA9083F8C5D2AC8C329537A144EB388AE921D2435EC3E5A8140` |
+
+`assets/js/film.js` 在浏览器内存中流式 `fetch` 当前设备的 `.bin` 并做 XOR 解码，生成临时 `blob:` URL 后播放；页面不暴露可下载的 `.mp4` 地址，单独拿走 `.bin` 也无法播放。`assets/js/promo-config.js` 保存两份文件的路径、体积、分辨率和混淆密钥。
+
+这是一层**基础防盗链/防盗下载保护**，不是 DRM，也不是“绝对偷不走”：能录屏、能读浏览器内存或使用能接管 `fetch`/MediaSource 的开发者工具，仍可捕获正在播放的画面和声音；任何在浏览器里播放的视频都无法对这类行为做技术性杜绝。当前做法针对的是常见下载小工具直接嗅探可播放的视频地址、右键另存为和直接嵌入下载链接。
+
+在公共电脑上，记得退出登录并关闭浏览器；本次不把任何账号、令牌或临时文件留在网站目录内。
 
 ## 文件说明
 
-- `index.html`、`guide.html`：官网首页与使用说明页面。
-- `assets/css/style.css`、`assets/css/luminous.css`、`assets/css/guide.css`：基础样式、Luminous 主题覆盖层与使用说明页面样式。
-- `assets/js/main.js`、`assets/js/guide.js`：首页交互（视差、显现、灯箱、复制）与使用说明交互（目录高亮、命令复制、移动菜单）。
-- `assets/img/`：品牌图标、三张 v1.0.0 真实界面截图、Open Graph 封面 `og-cover.png`。
-- `downloads/`：Windows 完整包、源码包与单文件 exe（均为 v1.0.0）。
-- 页面中展示的 SHA-256 与下载区文件一致；更新安装包时请同步替换 `downloads/` 中的文件并修改 `index.html` 中对应的校验值与文件大小。
+- `index.html`、`guide.html`：官网首页（含 FILM 区）与使用说明页面。使用说明入口在新标签页打开，说明页顶部有「返回主页」按钮。
+- `assets/css/style.css`、`assets/css/luminous.css`、`assets/css/film.css`、`assets/css/guide.css`：基础样式、Luminous 主题、宣传片播放器和说明页样式。
+- `assets/js/main.js`、`assets/js/guide.js`、`assets/js/promo-config.js`、`assets/js/film.js`：首页交互、说明页交互、宣传片配置和按设备载入/播放器逻辑。
+- `assets/img/`：品牌图标、三张 v1.0.0 真实界面截图、`og-cover.png`、宣传片封面 `promo-cover-desktop.jpg` / `promo-cover-mobile.jpg`。
+- `assets/video/`：两份设备专用混淆视频 `promo-desktop.bin`、`promo-mobile.bin`。
+- `downloads/`：Windows 完整包、源码包、单文件 exe、README（均为 v1.0.0）。下载区的 SHA-256 与页面一致。
+- Bilibili 发布物料（横/竖版 4K 60fps 原始 MP4、封面、海报、SRT 与发布文案）保留在本地发布目录 `gongj\FolderLock-promo-v1.0.0\`，不随静态网站仓库提交；网页播放使用 `assets/video/` 下的设备专用混淆流。
 
-## 已验证
+## 已验证（本地，headless Chrome）
 
-- 桌面 1440×1000、移动 390×844，以及 320–1440 的多个宽度均无横向溢出。
-- 本地链接全部 200；控制台、页面异常、失败请求均为 0。
-- 新功能卡片、页签/键盘切换、截图灯箱（含 Esc 与键盘 Enter）、复制校验值（含 `file://` 回退）、移动菜单与滚动显现均纳入自动化检查。
-- 使用说明页：桌面与移动端无横向溢出（320–1440），12 个本地链接全部 200，5 个章节 / 5 个子节 / 10 条目录链接，目录滚动高亮、命令复制（真实点击，剪贴板内容 619 字符）、移动菜单与折叠目录均已验证；无控制台错误、无缺失图片、无 Markdown 残留。
-- 首页 4 个说明入口均带 `target="_blank" rel="noopener"`；真实点击后会新开 `guide.html#security-boundary` 标签并保留原首页，说明页头部“返回主页”按钮可回到 `index.html`。
-- 主界面「访问官网 ↗」按钮已实机验证：点击后由系统默认浏览器打开线上官网。
+- 桌面 1440×1000：自动选横版，只请求 `promo-desktop.bin`，输出分辨率 3840×2160，时长 156.16s，自动静音播放；竖版面板没有 `src` 且不请求。
+- 手机 390×844（Android UA）：自动选竖版，只请求 `promo-mobile.bin`，输出分辨率 2160×3840，自动静音播放；横版面板没有 `src` 且不请求。
+- 运行时把桌面视口切换为手机视口会释放横版、自动改播竖版并更新设备提示，切回桌面同样成立；切换期间无控制台错误。
+- 自定义暂停/大播放按钮恢复、静音开关图标/文案、进度拖动至约 40%、防止右键/拖拽、`controlslist` 与画中画/远程播放禁用属性均通过。
+- 内存中解码出的 Blob 重新取 SHA-256，分别与横/竖版原始 4K 文件完全一致（横版 `F919818E…2F1C`，竖版 `AC9B0FAA…95D2`）。
+- 桌面/手机 QA 各 27 项通过；320/360/390/414/600/760/768/900/1024/1180/1440 等宽度无横向溢出；控制台错误 0。
+- 清理界面后复测：DOM 中 `promo-watermark`、`film-facts`、`film-device-note`、`film-caption`、`film-guard`、`filmAspectLabel` 均为 0 个；桌面/手机仍只显示并自动静音播放对应版本（3840×2160 / 2160×3840，Blob 地址），另一版本没有 `src`、不加载，控制台错误 0，无横向溢出。
+- 控制条自动隐藏 QA：桌面与手机均通过 12 项检查——无操作约 2 秒后 `is-controls-hidden` 生效且透明度过渡到 0；指针移动/触摸后重新显示并重新计时；暂停后控制条保持显示；继续播放约 2 秒后再次隐藏；无控制台错误。
+- 全屏请求在 headless Chrome 中无法获得权限（浏览器限制），真实浏览器中可作为普通全屏按钮使用。
+- 之前的 Luminous 首页 QA 与说明页 QA 仍通过：本地链接 200、移动菜单、目录高亮、命令复制、截图灯箱、新标签说明链接及返回主页按钮。
+
+## 部署（GitHub Pages）
+
+本目录就是 GitHub Pages 发布目录 `docs/` 的本地源。更新时把本目录同步到仓库 `docs/` 并推送到 `main`，GitHub Pages 会自动重新发布；入口为 `index.html`，下载文件位于 `downloads/`，视频在 `assets/video/`。静态服务器需要能提供这两个大型 `.bin` 文件（建议设置 `application/octet-stream`，并允许 GET）；播放器会一次性读入当前设备对应文件，不依赖 Range。本地完整发布包中另有包含视频流的 `gongj\FolderLock-website.zip`（约 177 MB，因超过 GitHub 单文件 100 MB 限制，不随仓库提交）。
+
+线上地址已写进 `index.html`：`canonical`、`og:url` 使用 `https://qing071548.github.io/FolderLock/`，`og:image` 与 `twitter:image` 使用该地址下的 `assets/img/og-cover.png` 绝对 URL。两个 `.bin` 均小于 GitHub 的 100 MB 单文件限制。以后如果绑定自定义域名，请同步更新 canonical / og:url。

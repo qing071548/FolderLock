@@ -28,6 +28,7 @@
   <link rel="apple-touch-icon" href="assets/img/icon-256.png">
   <link rel="stylesheet" href="assets/css/style.css">
   <link rel="stylesheet" href="assets/css/luminous.css">
+  <link rel="stylesheet" href="assets/css/film.css">
   <script>document.documentElement.classList.add('js');</script>
   <script type="application/ld+json">
   {
@@ -98,6 +99,11 @@
     <symbol id="i-alert-circle" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5M12 16.2h.01"/></symbol>
     <symbol id="i-wifi-off" viewBox="0 0 24 24"><path d="m3 3 18 18M8.5 14.5a5 5 0 0 1 7 0M5 11a10 10 0 0 1 4-2.4M19 11a10 10 0 0 0-4-2.4M2 8a15 15 0 0 1 4-2.7M22 8a15 15 0 0 0-9.7-3.4M12 19h.01"/></symbol>
     <symbol id="i-shield-lock" viewBox="0 0 24 24"><path d="M12 3 4.5 6v5.5c0 4.4 3 7.8 7.5 9.5 4.5-1.7 7.5-5.1 7.5-9.5V6L12 3Z"/><rect x="9" y="11.5" width="6" height="4.8" rx="1.2"/><path d="M10.5 11.5v-1a1.5 1.5 0 0 1 3 0v1"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.2v13.6L19.5 12 8 5.2Z" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 24 24"><path d="M8.5 5v14M15.5 5v14"/></symbol>
+    <symbol id="i-volume" viewBox="0 0 24 24"><path d="M4 10v4h3l5 4V6l-5 4H4Z"/><path d="M15.5 9a4.3 4.3 0 0 1 0 6M18 6.6a7.8 7.8 0 0 1 0 10.8"/></symbol>
+    <symbol id="i-volume-off" viewBox="0 0 24 24"><path d="M4 10v4h3l5 4V6l-5 4H4Z"/><path d="m16 9 5 6M21 9l-5 6"/></symbol>
+    <symbol id="i-expand" viewBox="0 0 24 24"><path d="M8.5 3.5h-5v5M15.5 3.5h5v5M20.5 15.5v5h-5M3.5 15.5v5h5"/></symbol>
   </svg>
 
   <header class="site-header" id="siteHeader">
@@ -107,6 +113,7 @@
         <span class="brand-text">FolderLock<span class="brand-cn">文件夹与文件密码锁</span></span>
       </a>
       <nav class="main-nav" id="primaryNav" aria-label="主导航">
+        <a href="#film" data-nav>短片</a>
         <a href="#features" data-nav>功能</a>
         <a href="#gallery" data-nav>界面</a>
         <a href="#guide" data-nav>上手</a>
@@ -200,6 +207,84 @@
             <dd>0 字节 <small>不保存、不上传，也不写日志</small></dd>
           </div>
         </dl>
+      </div>
+    </section>
+
+    <!-- ============================== FILM ============================== -->
+    <section class="section film" id="film" aria-labelledby="filmTitle">
+      <div class="container">
+        <div class="film-shell reveal">
+          <span class="film-orb film-orb--a" aria-hidden="true"></span>
+          <span class="film-orb film-orb--b" aria-hidden="true"></span>
+          <div class="film-copy">
+            <span class="eyebrow"><span>FILM</span> WATCH THE FILM</span>
+            <h2 id="filmTitle">两分钟，<br><span class="dim">看懂 FolderLock。</span></h2>
+            <p class="film-lead">从给文件夹上锁，到单个文件与资源管理器右键加密；从离开自动上锁，到 Windows 后台守护服务——一支 4K 宣传片，看清它怎样守护你的重要资料。</p>
+            <p class="film-sound-hint">
+              <svg class="icon" aria-hidden="true"><use href="#i-volume"></use></svg>
+              <span>自动静音播放；点击播放器右下角喇叭可开启声音。</span>
+            </p>
+          </div>
+
+          <div class="film-stage" data-promo-stage>
+            <div class="film-frame">
+              <div class="promo-video promo-video--desktop" data-promo="desktop" aria-label="电脑端横版宣传片">
+                <video class="promo-player" id="promoDesktop" muted playsinline loop preload="none" tabindex="0"
+                  poster="assets/img/promo-cover-desktop.jpg"
+                  aria-label="FolderLock 横版宣传片，4K 60 帧"
+                  controlslist="nodownload noremoteplayback noplaybackrate"
+                  disablepictureinpicture disableremoteplayback>您的浏览器不支持内嵌视频播放。</video>
+                <div class="promo-loading" data-promo-loading>
+                  <span class="promo-spinner" aria-hidden="true"></span>
+                  <strong>正在载入横版宣传片</strong>
+                  <span data-promo-progress>4K · 60fps · 首次加载请稍候</span>
+                  <span class="promo-load-track" aria-hidden="true"><i data-promo-bar></i></span>
+                </div>
+                <button class="promo-bigplay" type="button" data-promo-bigplay aria-label="播放横版宣传片">
+                  <svg class="icon" aria-hidden="true"><use href="#i-play"></use></svg><span>点击播放</span>
+                </button>
+                <div class="promo-error" data-promo-error hidden>
+                  <strong>宣传片暂时无法载入</strong><span>请检查网络连接后刷新重试。</span>
+                </div>
+                <div class="promo-controls" data-promo-controls>
+                  <button class="promo-ctrl" type="button" data-promo-toggle aria-label="暂停"><svg class="icon" aria-hidden="true"><use href="#i-pause"></use></svg></button>
+                  <span class="promo-time" data-promo-time>00:00 / 02:36</span>
+                  <input class="promo-seek" type="range" min="0" max="1000" step="1" value="0" data-promo-seek aria-label="播放进度">
+                  <button class="promo-ctrl" type="button" data-promo-mute aria-label="开启声音"><svg class="icon" aria-hidden="true"><use href="#i-volume-off"></use></svg></button>
+                  <button class="promo-ctrl" type="button" data-promo-fullscreen aria-label="全屏播放"><svg class="icon" aria-hidden="true"><use href="#i-expand"></use></svg></button>
+                </div>
+              </div>
+
+              <div class="promo-video promo-video--mobile" data-promo="mobile" aria-label="手机端竖版宣传片">
+                <video class="promo-player" id="promoMobile" muted playsinline loop preload="none" tabindex="0"
+                  poster="assets/img/promo-cover-mobile.jpg"
+                  aria-label="FolderLock 竖版宣传片，4K 60 帧"
+                  controlslist="nodownload noremoteplayback noplaybackrate"
+                  disablepictureinpicture disableremoteplayback>您的浏览器不支持内嵌视频播放。</video>
+                <div class="promo-loading" data-promo-loading>
+                  <span class="promo-spinner" aria-hidden="true"></span>
+                  <strong>正在载入竖版宣传片</strong>
+                  <span data-promo-progress>4K · 60fps · 首次加载请稍候</span>
+                  <span class="promo-load-track" aria-hidden="true"><i data-promo-bar></i></span>
+                </div>
+                <button class="promo-bigplay" type="button" data-promo-bigplay aria-label="播放竖版宣传片">
+                  <svg class="icon" aria-hidden="true"><use href="#i-play"></use></svg><span>点击播放</span>
+                </button>
+                <div class="promo-error" data-promo-error hidden>
+                  <strong>宣传片暂时无法载入</strong><span>请检查网络连接后刷新重试。</span>
+                </div>
+                <div class="promo-controls" data-promo-controls>
+                  <button class="promo-ctrl" type="button" data-promo-toggle aria-label="暂停"><svg class="icon" aria-hidden="true"><use href="#i-pause"></use></svg></button>
+                  <span class="promo-time" data-promo-time>00:00 / 02:36</span>
+                  <input class="promo-seek" type="range" min="0" max="1000" step="1" value="0" data-promo-seek aria-label="播放进度">
+                  <button class="promo-ctrl" type="button" data-promo-mute aria-label="开启声音"><svg class="icon" aria-hidden="true"><use href="#i-volume-off"></use></svg></button>
+                  <button class="promo-ctrl" type="button" data-promo-fullscreen aria-label="全屏播放"><svg class="icon" aria-hidden="true"><use href="#i-expand"></use></svg></button>
+                </div>
+              </div>
+              <noscript><p class="film-noscript">宣传片需要启用 JavaScript 才能播放。</p></noscript>
+            </div>
+          </div>
+        </div>
       </div>
     </section>
 
@@ -604,6 +689,7 @@
       </div>
       <nav class="footer-col" aria-label="产品导航">
         <h2>产品</h2>
+        <a href="#film">宣传短片</a>
         <a href="#features">功能</a>
         <a href="#gallery">界面</a>
         <a href="#guide">使用步骤</a>
@@ -641,6 +727,8 @@
   </dialog>
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <script src="assets/js/promo-config.js" defer></script>
   <script src="assets/js/main.js" defer></script>
+  <script src="assets/js/film.js" defer></script>
 </body>
 </html>
