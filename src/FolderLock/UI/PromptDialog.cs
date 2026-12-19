@@ -105,6 +105,8 @@ namespace FolderLock.UI
         private readonly RoundedTextBox _confirmBox;
         private readonly Label _error;
         private readonly CheckBox _showBox;
+        private readonly CheckBox _saveRecoveryBox;
+        private readonly FlatButton _recoveryButton;
         private readonly FlatButton _ok;
         private readonly FlatButton _cancel;
         private readonly Action<string, string> _attempt;
@@ -115,14 +117,29 @@ namespace FolderLock.UI
         private readonly ToolTip _toolTip = new ToolTip();
         private bool _busy;
 
+        /// <summary>Raised when the user clicks "找回密码" inside a password prompt.</summary>
+        public event EventHandler RecoveryRequested;
+
+        /// <summary>The password that was accepted by the last successful submit.</summary>
+        public string EnteredPassword { get; private set; }
+
+        /// <summary>True when the user asked to generate a WeChat recovery ticket.</summary>
+        public bool SaveRecoveryToWeChat
+        {
+            get { return _saveRecoveryBox != null && _saveRecoveryBox.Checked; }
+        }
+
         public PromptDialog(string title, string description, string folderPath, string passwordLabel,
-            bool confirmField, bool enforceMinLength, string primaryText, string hint, Action<string, string> attempt)
-            : this(title, description, folderPath, "文件夹：", passwordLabel, confirmField, enforceMinLength, primaryText, hint, attempt)
+            bool confirmField, bool enforceMinLength, string primaryText, string hint, Action<string, string> attempt,
+            bool showRecovery = false, bool showRecoveryOption = false)
+            : this(title, description, folderPath, "文件夹：", passwordLabel, confirmField, enforceMinLength, primaryText, hint, attempt,
+                showRecovery, showRecoveryOption)
         {
         }
 
         public PromptDialog(string title, string description, string itemPath, string pathPrefix, string passwordLabel,
-            bool confirmField, bool enforceMinLength, string primaryText, string hint, Action<string, string> attempt)
+            bool confirmField, bool enforceMinLength, string primaryText, string hint, Action<string, string> attempt,
+            bool showRecovery = false, bool showRecoveryOption = false)
         {
             _attempt = attempt;
             _confirmField = confirmField;
@@ -228,18 +245,48 @@ namespace FolderLock.UI
                 if (_confirmBox != null) _confirmBox.UseSystemPasswordChar = hidden;
             };
             Controls.Add(_showBox);
+
+            if (showRecoveryOption)
+            {
+                _saveRecoveryBox = new CheckBox();
+                _saveRecoveryBox.Text = "保存微信找回凭证（可选）";
+                _saveRecoveryBox.Font = Theme.Font(8.5f, FontStyle.Regular);
+                _saveRecoveryBox.ForeColor = Theme.Muted;
+                _saveRecoveryBox.BackColor = Color.White;
+                _saveRecoveryBox.AutoSize = true;
+                _saveRecoveryBox.Cursor = Cursors.Hand;
+                _saveRecoveryBox.Location = new Point(left, y);
+                Controls.Add(_saveRecoveryBox);
+            }
             y += 28;
 
             _error = new Label();
             _error.AutoSize = false;
-            _error.Bounds = new Rectangle(left, y, contentW, 38);
+            Font errorFont = Theme.Font(9f, FontStyle.Regular);
+            int hintH = Math.Max(38, TextRenderer.MeasureText(hint ?? "", errorFont, new Size(contentW, 200),
+                TextFormatFlags.WordBreak | TextFormatFlags.TextBoxControl | TextFormatFlags.NoPrefix).Height + 4);
+            _error.Bounds = new Rectangle(left, y, contentW, hintH);
             _error.BackColor = Color.White;
-            _error.Font = Theme.Font(9f, FontStyle.Regular);
+            _error.Font = errorFont;
             _error.ForeColor = Theme.Muted;
             _error.Text = hint ?? "";
             _error.UseMnemonic = false;
             Controls.Add(_error);
-            y += 38 + 6;
+            y += hintH + 6;
+
+            if (showRecovery)
+            {
+                _recoveryButton = FlatButton.SoftButton("找回密码");
+                _recoveryButton.Bounds = new Rectangle(left, y, 96, 40);
+                _recoveryButton.Radius = 11;
+                _recoveryButton.Font = Theme.Font(9.5f, FontStyle.Bold);
+                _recoveryButton.Click += delegate
+                {
+                    EventHandler handler = RecoveryRequested;
+                    if (handler != null) handler(this, EventArgs.Empty);
+                };
+                Controls.Add(_recoveryButton);
+            }
 
             _cancel = FlatButton.SecondaryButton("取消");
             _cancel.Bounds = new Rectangle(left + contentW - 128 - 10 - 88, y, 88, 40);
@@ -301,6 +348,7 @@ namespace FolderLock.UI
             try
             {
                 _attempt(pwd, confirm);
+                EnteredPassword = pwd;
                 DialogResult = DialogResult.OK;
                 Close();
             }
@@ -338,6 +386,8 @@ namespace FolderLock.UI
             _ok.Enabled = !busy;
             _cancel.Enabled = !busy;
             _showBox.Enabled = !busy;
+            if (_recoveryButton != null) _recoveryButton.Enabled = !busy;
+            if (_saveRecoveryBox != null) _saveRecoveryBox.Enabled = !busy;
             _ok.Text = busy ? "处理中…" : _primaryText;
             if (busy) { _error.ForeColor = Theme.Muted; _error.Text = "正在处理，请稍候…"; }
             else if (_error.ForeColor == Theme.Muted && _error.Text == "正在处理，请稍候…")

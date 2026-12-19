@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="referrer" content="no-referrer">
+  <meta name="theme-color" content="#eef2ff">
+  <link rel="icon" type="image/png" href="assets/img/brandmark.png">
+  <title>微信找回凭证 — FolderLock 文件夹密码锁</title>
+  <style>
+    :root {
+      --ink: #151e3f;
+      --muted: #606b91;
+      --primary: #5962f5;
+      --soft: #edf0ff;
+      --line: rgba(92, 104, 180, .16);
+      --card: rgba(255, 255, 255, .76);
+      --ok: #0e9f7a;
+      --danger: #b53d59;
+      --font: "Microsoft YaHei UI", "Microsoft YaHei", "PingFang SC", "Noto Sans SC", system-ui, -apple-system, "Segoe UI", sans-serif;
+      --mono: Consolas, "Cascadia Mono", "SFMono-Regular", Menlo, monospace;
+    }
+    * { box-sizing: border-box; }
+    html { -webkit-text-size-adjust: 100%; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      padding: 28px 16px 40px;
+      color: var(--ink);
+      font-family: var(--font);
+      background:
+        radial-gradient(900px 620px at 8% 8%, rgba(121, 180, 255, .40), transparent 65%),
+        radial-gradient(800px 580px at 96% 22%, rgba(249, 168, 232, .35), transparent 66%),
+        radial-gradient(880px 700px at 38% 100%, rgba(157, 229, 228, .34), transparent 70%),
+        linear-gradient(150deg, #f4f7ff 0%, #f7f0ff 48%, #fff4f5 100%);
+      background-attachment: fixed;
+    }
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      background-image: linear-gradient(rgba(86, 100, 175, .055) 1px, transparent 1px), linear-gradient(90deg, rgba(86, 100, 175, .055) 1px, transparent 1px);
+      background-size: 54px 54px;
+      -webkit-mask-image: radial-gradient(ellipse 92% 70% at 50% 22%, #000 28%, transparent 82%);
+      mask-image: radial-gradient(ellipse 92% 70% at 50% 22%, #000 28%, transparent 82%);
+    }
+    .orb { position: fixed; border-radius: 50%; pointer-events: none; filter: blur(.2px); z-index: 0; }
+    .orb-a { width: 74px; height: 74px; left: 5%; top: 18%; background: linear-gradient(145deg, #d9f3ff, #6081fb); box-shadow: 0 22px 35px -10px rgba(62, 87, 205, .45), inset 0 2px 4px rgba(255,255,255,.8); opacity: .88; }
+    .orb-b { width: 138px; height: 138px; right: -34px; top: 10%; background: linear-gradient(145deg, #ffe3f7, #c490ea 48%, #6b75f9); box-shadow: 0 30px 55px -16px rgba(91, 66, 190, .45), inset 0 2px 5px rgba(255,255,255,.7); opacity: .55; }
+    .orb-c { width: 46px; height: 46px; right: 8%; bottom: 8%; background: linear-gradient(145deg, #ffd6ec, #8e78ed); box-shadow: 0 12px 22px -7px rgba(70, 58, 174, .5); opacity: .72; }
+    main { position: relative; z-index: 1; width: min(540px, 100%); margin: 0 auto; }
+    .topbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 4px 18px; }
+    .brand { display: inline-flex; align-items: center; gap: 10px; color: var(--ink); text-decoration: none; min-width: 0; }
+    .brand img { width: 42px; height: 42px; border-radius: 12px; box-shadow: 0 10px 20px -8px rgba(63, 65, 197, .55); flex: 0 0 auto; }
+    .brand strong { display: block; font: 800 19px/1.15 var(--font); letter-spacing: -.01em; }
+    .brand small { display: block; margin-top: 3px; font-size: 11.5px; color: var(--muted); letter-spacing: .05em; }
+    .topbar a.home { flex: 0 0 auto; font-size: 12.5px; color: #303c77; text-decoration: none; padding: 8px 13px; border-radius: 999px; background: rgba(255,255,255,.62); border: 1px solid rgba(255,255,255,.9); box-shadow: 0 8px 18px -12px rgba(38, 54, 129, .4); }
+    .ticket { position: relative; overflow: hidden; border-radius: 30px; padding: 28px 24px 24px; background: var(--card); border: 1px solid rgba(255,255,255,.95); box-shadow: 0 30px 70px -28px rgba(54, 58, 151, .55), 0 8px 30px -18px rgba(54, 58, 151, .28), inset 0 1px 0 rgba(255,255,255,.9); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); }
+    .ticket::before { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(135deg, rgba(255,255,255,.55), transparent 34%, transparent 65%, rgba(251, 205, 242, .20)); }
+    .ticket > * { position: relative; z-index: 1; }
+    .eyebrow { display: inline-flex; align-items: center; gap: 7px; margin: 0 0 12px; padding: 6px 12px; border-radius: 999px; border: 1px solid rgba(255,255,255,.94); background: rgba(255,255,255,.58); color: #445399; font: 700 11px/1 var(--mono); letter-spacing: .14em; text-transform: uppercase; }
+    .eyebrow::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: #65d8bf; box-shadow: 0 0 0 3px rgba(101, 216, 191, .18); }
+    h1 { margin: 0; font: 800 clamp(28px, 7vw, 38px)/1.22 var(--font); letter-spacing: -.035em; }
+    h1 span { background: linear-gradient(105deg, #405ff0, #8459ee 52%, #e460bd); -webkit-background-clip: text; background-clip: text; color: transparent; }
+    .lead { margin: 12px 0 0; color: #4d5982; font-size: 14px; line-height: 1.85; }
+    .object { display: flex; align-items: center; gap: 12px; margin-top: 20px; padding: 13px 14px; border-radius: 18px; background: rgba(255,255,255,.67); border: 1px solid rgba(255,255,255,.92); box-shadow: 0 10px 24px -20px rgba(45, 56, 131, .45); }
+    .object-icon { width: 40px; height: 40px; flex: 0 0 auto; border-radius: 13px; display: grid; place-items: center; color: #5262ea; background: linear-gradient(145deg, #e8efff, #f4e9ff); border: 1px solid rgba(255,255,255,.9); }
+    .object-icon svg { width: 21px; height: 21px; }
+    .object-text { min-width: 0; flex: 1; }
+    .object-kind { display: inline-block; font-size: 11.5px; color: #6a75a0; letter-spacing: .04em; }
+    .object-name { display: block; margin-top: 2px; font-size: 16px; font-weight: 800; line-height: 1.35; overflow-wrap: anywhere; }
+    .secret { margin-top: 14px; padding: 16px 14px 14px; border-radius: 20px; color: #eef1ff; background: linear-gradient(135deg, #111740 0%, #1c235b 46%, #3c2d7c 100%); box-shadow: 0 24px 32px -20px rgba(17, 20, 69, .65), inset 0 1px 0 rgba(255,255,255,.15); }
+    .secret-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 0 3px; }
+    .secret-label { font: 700 11px/1 var(--mono); color: #aeb8f5; letter-spacing: .13em; }
+    .secret-badge { font-size: 11px; color: #9be9d1; border: 1px solid rgba(155, 233, 209, .28); background: rgba(60, 191, 161, .12); padding: 4px 9px; border-radius: 999px; }
+    .code { margin: 12px 0 0; font: 800 clamp(21px, 6vw, 30px)/1.38 var(--mono); letter-spacing: .06em; text-align: center; color: #fff; white-space: pre-line; user-select: all; -webkit-user-select: all; text-shadow: 0 0 22px rgba(128, 137, 255, .55); }
+    .secret-actions { display: flex; gap: 8px; margin-top: 14px; }
+    .btn { appearance: none; border: 0; cursor: pointer; font: 700 13.5px/1 var(--font); min-height: 42px; padding: 0 15px; border-radius: 12px; transition: transform .16s ease, box-shadow .16s ease, background .16s ease; }
+    .btn:active { transform: translateY(1px); }
+    .btn:focus-visible, a:focus-visible { outline: 2px solid #4d5ff2; outline-offset: 2px; }
+    .btn-copy { flex: 1; color: #22245d; background: #fff; box-shadow: 0 9px 18px -12px rgba(0, 0, 0, .55); }
+    .btn-copy:hover { background: #f4f4ff; }
+    .btn-copy.done { background: #c8f5e7; color: #0a6f58; }
+    .tip { display: flex; align-items: flex-start; gap: 9px; margin: 14px 2px 0; color: #5c668c; font-size: 12.5px; line-height: 1.65; }
+    .tip svg { width: 16px; height: 16px; flex: 0 0 auto; margin-top: 3px; color: #ec8c5e; }
+    .steps { margin-top: 18px; padding-top: 17px; border-top: 1px dashed rgba(93, 107, 187, .25); }
+    .steps h2 { margin: 0 0 10px; font-size: 13px; letter-spacing: .02em; color: #394574; }
+    .steps ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+    .steps li { display: flex; gap: 10px; align-items: flex-start; color: #56618b; font-size: 13px; line-height: 1.65; }
+    .steps b { flex: 0 0 auto; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 8px; color: #4b58d8; background: rgba(89, 98, 245, .10); font: 700 11px/1 var(--mono); }
+    .steps strong { color: #283361; }
+    .foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-top: 16px; padding: 0 4px; color: #6b769c; font-size: 11.5px; line-height: 1.6; }
+    .foot a { color: #4354c9; text-decoration: none; font-weight: 700; }
+    .foot a:hover { text-decoration: underline; }
+    .ticket.error-ticket { display: none; }
+    .error-card { display: block; text-align: center; padding: 22px 8px 8px; }
+    .error-icon { width: 62px; height: 62px; margin: 0 auto 16px; display: grid; place-items: center; border-radius: 20px; color: #7b56bc; background: linear-gradient(145deg, #ecf0ff, #f5eaff); box-shadow: inset 0 1px 0 rgba(255,255,255,.9), 0 14px 24px -16px rgba(69, 62, 166, .45); }
+    .error-icon svg { width: 28px; height: 28px; }
+    .error-card h1 { font-size: 27px; }
+    .error-card p { margin: 10px auto 0; max-width: 360px; color: var(--muted); font-size: 13.5px; line-height: 1.8; }
+    .error-card .btn { display: inline-block; margin-top: 18px; text-decoration: none; line-height: 42px; color: #fff; background: linear-gradient(105deg, #535df2, #8b5be9); box-shadow: 0 12px 22px -14px rgba(70, 66, 208, .8); }
+    .error-card small { display: block; margin-top: 12px; color: #7a85a9; font-size: 11.5px; line-height: 1.7; }
+    .invalid .ticket:not(.error-ticket) { display: none; }
+    .invalid .ticket.error-ticket { display: block; }
+    @media (max-width: 420px) {
+      body { padding: 18px 12px 28px; }
+      .ticket { padding: 23px 17px 20px; border-radius: 26px; }
+      .orb-a { width: 52px; height: 52px; left: 2%; top: 14%; }
+      .orb-b { width: 96px; height: 96px; right: -30px; top: 8%; }
+      .secret { padding: 14px 11px 12px; }
+      .code { letter-spacing: .06em; }
+      .eyebrow { font-size: 10px; }
+    }
+    @media print {
+      body { background: #fff; padding: 0; }
+      body::before, .orb, .topbar, .tip, .steps, .foot, .btn { display: none !important; }
+      .ticket { box-shadow: none; border: 1px solid #ccd2e6; background: #fff; }
+    }
+  </style>
+</head>
+<body>
+  <span class="orb orb-a" aria-hidden="true"></span>
+  <span class="orb orb-b" aria-hidden="true"></span>
+  <span class="orb orb-c" aria-hidden="true"></span>
+  <main>
+    <header class="topbar">
+      <a class="brand" href="index.html" aria-label="FolderLock 官网首页">
+        <img src="assets/img/brandmark.png" alt="" width="42" height="42">
+        <span><strong>FolderLock</strong><small>文件夹与文件密码锁</small></span>
+      </a>
+      <a class="home" href="index.html">返回官网</a>
+    </header>
+
+    <section class="ticket" aria-labelledby="ticketTitle">
+      <p class="eyebrow">WeChat Recovery Ticket</p>
+      <h1 id="ticketTitle">这是你的<br><span>微信找回密码</span></h1>
+      <p class="lead">截屏保存这张凭证，或者把当前页面存进微信收藏。以后忘记密码时，在主界面点击“找回密码”，选择下面这个对象，再输入这串找回密码即可重设新密码。</p>
+
+      <div class="object" aria-label="找回对象">
+        <div class="object-icon" id="objectIcon" aria-hidden="true"></div>
+        <div class="object-text">
+          <span class="object-kind" id="objectKind">文件夹</span>
+          <strong class="object-name" id="objectName">受保护的对象</strong>
+        </div>
+      </div>
+
+      <div class="secret">
+        <div class="secret-top">
+          <span class="secret-label">RECOVERY CODE</span>
+          <span class="secret-badge">仅显示在本页</span>
+        </div>
+        <p class="code" id="recoveryCode" aria-label="找回密码">····-····-····-····
+····-····-··</p>
+        <div class="secret-actions">
+          <button class="btn btn-copy" id="copyCode" type="button">复制找回密码</button>
+        </div>
+      </div>
+
+      <p class="tip">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.3 3.7 2.2 18a2 2 0 0 0 1.8 3h16a2 2 0 0 0 1.8-3L13.7 3.7a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>
+        <span>请像保护密码一样保护这张截图：任何拿到这串找回密码的人，都可以重设对应对象的密码。找回成功后，这串找回密码会立即失效，软件会生成一份新的凭证。</span>
+      </p>
+
+      <div class="steps">
+        <h2>忘记密码时，怎么用？</h2>
+        <ol>
+          <li><b>01</b><span>打开 <strong>FolderLock</strong>，在主界面点击 <strong>找回密码</strong>；在密码输入框里也可以直接点“找回密码”。</span></li>
+          <li><b>02</b><span>选择这个对象，输入上面的 26 位找回密码。</span></li>
+          <li><b>03</b><span>设置一个新密码。成功后旧凭证失效，请保存新生成的微信凭证。</span></li>
+        </ol>
+      </div>
+
+      <div class="foot">
+        <span>FolderLock · 本地加密，不联网</span>
+        <a href="index.html">了解 FolderLock →</a>
+      </div>
+    </section>
+
+    <section class="ticket error-ticket" aria-labelledby="errorTitle">
+      <div class="error-card">
+        <div class="error-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/><path d="M12 8v4"/><path d="M12 16h.01"/></svg>
+        </div>
+        <h1 id="errorTitle">凭证链接不完整</h1>
+        <p id="errorText">没有找到找回密码信息。请回到 FolderLock 重新生成一张微信找回凭证，或使用完整的凭证链接打开本页。</p>
+        <a class="btn" href="index.html">返回 FolderLock 官网</a>
+        <small>找回密码只存在于你的凭证链接里，FolderLock 服务器不会收到，也无法帮你找回它。</small>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    (function () {
+      "use strict";
+      var ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
+      window.addEventListener("hashchange", function () { location.reload(); });
+      function showInvalid(message) {
+        document.body.classList.add("invalid");
+        if (message) document.getElementById("errorText").textContent = message;
+      }
+      function decodeToken(token) {
+        if (!token) return null;
+        var b64 = token.replace(/-/g, "+").replace(/_/g, "/");
+        while (b64.length % 4) b64 += "=";
+        var raw = atob(b64);
+        var bytes = new Uint8Array(raw.length);
+        for (var i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i);
+        var text;
+        try { text = new TextDecoder("utf-8", { fatal: true }).decode(bytes); }
+        catch (e) { return null; }
+        var payload;
+        try { payload = JSON.parse(text); } catch (e) { return null; }
+        if (!payload || payload.v !== 1) return null;
+        if (payload.k !== "folder" && payload.k !== "file") return null;
+        var code = normalizeCode(String(payload.c || ""));
+        if (code.length !== 26) return null;
+        return { kind: payload.k, name: String(payload.n || "受保护的对象"), code: code };
+      }
+      function normalizeCode(input) {
+        var out = "";
+        for (var i = 0; i < input.length; i++) {
+          var c = input.charAt(i).toUpperCase();
+          if (c === "-" || c === " " || c === "\t" || c === "\r" || c === "\n" || c === "_") continue;
+          if (c === "O") c = "0";
+          else if (c === "I" || c === "L") c = "1";
+          if (ALPHABET.indexOf(c) < 0) return "";
+          out += c;
+        }
+        return out;
+      }
+      function formatCode(code) {
+        var out = [];
+        for (var i = 0; i < code.length; i += 4) out.push(code.slice(i, i + 4));
+        return out.join("-");
+      }
+      function formatCodeLines(code) {
+        var groups = [];
+        for (var i = 0; i < code.length; i += 4) groups.push(code.slice(i, i + 4));
+        return groups.slice(0, 4).join("-") + "\n" + groups.slice(4).join("-");
+      }
+      function iconFor(kind) {
+        if (kind === "folder") {
+          return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7.5A1.5 1.5 0 0 1 4.5 6h5l2 2.5h8A1.5 1.5 0 0 1 21 10v7.5a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5v-10Z"/></svg>';
+        }
+        return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9l-6-6Z"/><path d="M14 3v6h6"/><path d="M9 14h6"/><path d="M9 17h4"/></svg>';
+      }
+      function copyText(text) {
+        if (navigator.clipboard && window.isSecureContext) {
+          return navigator.clipboard.writeText(text);
+        }
+        return new Promise(function (resolve, reject) {
+          var ta = document.createElement("textarea");
+          ta.value = text;
+          ta.setAttribute("readonly", "");
+          ta.style.position = "fixed";
+          ta.style.opacity = "0";
+          document.body.appendChild(ta);
+          ta.select();
+          try { document.execCommand("copy") ? resolve() : reject(new Error("copy failed")); }
+          catch (e) { reject(e); }
+          finally { document.body.removeChild(ta); }
+        });
+      }
+      var params;
+      try { params = new URLSearchParams(location.hash.replace(/^#/, "")); }
+      catch (e) { showInvalid("无法读取凭证链接。请确认复制了完整的链接。"); return; }
+      var ticket = decodeToken(params.get("t"));
+      if (!ticket) {
+        showInvalid(location.hash.length > 1
+          ? "这串微信找回凭证链接无法识别，可能复制得不完整。请回到 FolderLock 重新生成一张微信找回凭证。"
+          : "没有找到找回密码信息。请扫描 FolderLock 生成的最新二维码，或使用完整的微信找回凭证链接打开本页。");
+        return;
+      }
+
+      document.getElementById("objectIcon").innerHTML = iconFor(ticket.kind);
+      document.getElementById("objectKind").textContent = ticket.kind === "folder" ? "受保护的文件夹" : "加密的单文件";
+      document.getElementById("objectName").textContent = ticket.name;
+      var formatted = formatCode(ticket.code);
+      document.getElementById("recoveryCode").textContent = formatCodeLines(ticket.code);
+      document.title = "微信找回凭证 · " + ticket.name + " — FolderLock";
+
+      var copyBtn = document.getElementById("copyCode");
+      copyBtn.addEventListener("click", function () {
+        copyText(formatted).then(function () {
+          copyBtn.textContent = "已复制 ✓";
+          copyBtn.classList.add("done");
+          setTimeout(function () { copyBtn.textContent = "复制找回密码"; copyBtn.classList.remove("done"); }, 2200);
+        }).catch(function () {
+          copyBtn.textContent = "请长按上方文字手动复制";
+          setTimeout(function () { copyBtn.textContent = "复制找回密码"; }, 3000);
+        });
+      });
+    })();
+  </script>
+</body>
+</html>

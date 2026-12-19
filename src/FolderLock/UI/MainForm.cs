@@ -17,6 +17,7 @@ namespace FolderLock.UI
 
         private readonly VaultManager _manager;
         private readonly FileVaultManager _fileVault;
+        private readonly RecoveryManager _recovery;
         private readonly ExplorerMonitor _monitor;
         private readonly EventWaitHandle _showEvent;
         private readonly EventWaitHandle _exitEvent;
@@ -29,6 +30,7 @@ namespace FolderLock.UI
         private readonly FlatButton _addButton;
         private readonly FlatButton _addFileButton;
         private readonly FlatButton _websiteButton;
+        private readonly FlatButton _recoveryButton;
         private readonly Label _footer;
         private readonly Label _footer2;
         private readonly ToolTip _toolTip = new ToolTip();
@@ -52,6 +54,7 @@ namespace FolderLock.UI
             if (manager == null) throw new ArgumentNullException("manager");
             _manager = manager;
             _fileVault = new FileVaultManager(manager);
+            _recovery = new RecoveryManager(manager);
             _showEvent = showEvent;
             _exitEvent = exitEvent;
             _startHidden = startHidden;
@@ -95,25 +98,32 @@ namespace FolderLock.UI
             Controls.Add(subtitle);
 
             _addButton = FlatButton.PrimaryButton("＋ 保护文件夹");
-            _addButton.Bounds = new Rectangle(640 - 24 - 144, 154, 144, 38);
+            _addButton.Bounds = new Rectangle(640 - 24 - 136, 154, 136, 38);
             _addButton.Radius = 11;
             _addButton.Font = Theme.Font(9.5f, FontStyle.Bold);
             _addButton.Click += delegate { OpenAddFlow(); };
             Controls.Add(_addButton);
 
             _addFileButton = FlatButton.SecondaryButton("＋ 加密文件");
-            _addFileButton.Bounds = new Rectangle(640 - 24 - 144 - 8 - 120, 154, 120, 38);
+            _addFileButton.Bounds = new Rectangle(640 - 24 - 136 - 6 - 104, 154, 104, 38);
             _addFileButton.Radius = 11;
             _addFileButton.Font = Theme.Font(9.5f, FontStyle.Bold);
         _addFileButton.Click += delegate { OpenAddFileFlow(); };
         Controls.Add(_addFileButton);
 
-        _websiteButton = FlatButton.SoftButton("访问官网 ↗");
-        _websiteButton.Bounds = new Rectangle(112, 154, 112, 38);
-        _websiteButton.Radius = 11;
-        _websiteButton.Font = Theme.Font(9.5f, FontStyle.Bold);
-        _websiteButton.Click += delegate { OpenWebsite(); };
-        Controls.Add(_websiteButton);
+            _websiteButton = FlatButton.SoftButton("访问官网 ↗");
+            _websiteButton.Bounds = new Rectangle(112, 154, 90, 38);
+            _websiteButton.Radius = 11;
+            _websiteButton.Font = Theme.Font(9.5f, FontStyle.Bold);
+            _websiteButton.Click += delegate { OpenWebsite(); };
+            Controls.Add(_websiteButton);
+
+            _recoveryButton = FlatButton.SoftButton("找回密码");
+            _recoveryButton.Bounds = new Rectangle(112, 154, 84, 38);
+            _recoveryButton.Radius = 11;
+            _recoveryButton.Font = Theme.Font(9.5f, FontStyle.Bold);
+            _recoveryButton.Click += delegate { ShowFindPassword(this, null); };
+            Controls.Add(_recoveryButton);
 
         _list = new FlowLayoutPanel();
             _list.Location = new Point(24, 224);
@@ -248,9 +258,11 @@ namespace FolderLock.UI
             if (_list == null || _footer == null) return;
             int margin = 24;
             int contentWidth = Math.Max(400, ClientSize.Width - margin * 2);
-            _addButton.Left = Math.Max(margin + 160, ClientSize.Width - margin - _addButton.Width);
-            _addFileButton.Left = Math.Max(margin + 160, _addButton.Left - _addFileButton.Width - 8);
-            _websiteButton.Left = Math.Max(margin + 160, _addFileButton.Left - _websiteButton.Width - 8);
+            const int buttonGap = 6;
+            _addButton.Left = ClientSize.Width - margin - _addButton.Width;
+            _addFileButton.Left = _addButton.Left - _addFileButton.Width - buttonGap;
+            _websiteButton.Left = _addFileButton.Left - _websiteButton.Width - buttonGap;
+            _recoveryButton.Left = _websiteButton.Left - _recoveryButton.Width - buttonGap;
 
             int footer2Top = Math.Max(652, ClientSize.Height - 48);
             _footer2.Bounds = new Rectangle(margin, footer2Top, contentWidth, 24);
@@ -378,7 +390,9 @@ namespace FolderLock.UI
                         "解锁文件夹",
                         "这个文件夹已加密。输入正确密码后会解密并自动打开；\n离开资源管理器后，它会自动重新锁定。",
                         folder, "密码", false, false, "解锁并打开", "",
-                        delegate(string pwd, string unused) { _manager.Unlock(folder, pwd); });
+                        delegate(string pwd, string unused) { _manager.Unlock(folder, pwd); },
+                        showRecovery: true);
+                    prompt.RecoveryRequested += delegate { ShowFindPassword(prompt, folder); };
                     if (prompt.ShowDialog(this) == DialogResult.OK)
                     {
                         AppLog.Info("Unlocked " + folder);
@@ -451,10 +465,13 @@ namespace FolderLock.UI
                 PromptDialog prompt = new PromptDialog(
                     "移除文件夹保护", message, folder, "密码", false, false, "确认移除",
                     "此操作不可撤销，文件夹之后将不受 FolderLock 保护。",
-                    delegate(string pwd, string unused) { _manager.RemoveProtection(folder, pwd); });
+                    delegate(string pwd, string unused) { _manager.RemoveProtection(folder, pwd); },
+                    showRecovery: true);
+                prompt.RecoveryRequested += delegate { ShowFindPassword(prompt, folder); };
                 if (prompt.ShowDialog(this) == DialogResult.OK)
                 {
                     AppLog.Info("Removed protection " + folder);
+                    _recovery.RemoveForPath(folder);
                     _tray.ShowBalloonTip(2200, "FolderLock", "已移除保护，文件夹现在可以自由访问。", ToolTipIcon.Info);
                     RefreshList();
                 }
@@ -475,6 +492,7 @@ namespace FolderLock.UI
             try
             {
                 _manager.RemoveMissingPath(folder);
+                _recovery.RemoveForPath(folder);
                 RefreshList();
             }
             catch (Exception ex)
@@ -511,12 +529,14 @@ namespace FolderLock.UI
                     "设置密码后，文件夹的内容会立即加密；\n以后每次打开都需要输入密码。",
                     folder, "设置密码", true, true, "加密并保护",
                     "密码至少 6 个字符；密码不会被保存，请务必牢记。",
-                    delegate(string pwd, string confirm) { _manager.AddVault(folder, pwd); });
+                    delegate(string pwd, string confirm) { _manager.AddVault(folder, pwd); },
+                    showRecoveryOption: true);
                 if (prompt.ShowDialog(this) == DialogResult.OK)
                 {
                     AppLog.Info("Protected " + folder);
                     _tray.ShowBalloonTip(2800, "FolderLock", "已加密并保护：" + folder, ToolTipIcon.Info);
                     RefreshList();
+                    if (prompt.SaveRecoveryToWeChat) CreateAndShowRecoveryTicket(RecoveryManager.KindFolder, folder, prompt.EnteredPassword);
                 }
             }
             catch (Exception ex)
@@ -570,6 +590,51 @@ namespace FolderLock.UI
             }
         }
 
+        private void ShowFindPassword(IWin32Window owner, string filterPath)
+        {
+            try
+            {
+                using (FindPasswordDialog dialog = new FindPasswordDialog(_recovery, filterPath))
+                {
+                    if (dialog.ShowDialog(owner) == DialogResult.OK)
+                    {
+                        AppLog.Info("Password reset for " + (String.IsNullOrEmpty(filterPath) ? "selected object" : filterPath));
+                        RefreshList();
+                        MessageBox.Show(owner,
+                            "密码已重设。请使用新密码解锁，并保存刚刚显示的微信找回凭证。",
+                            "FolderLock", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                AppLog.Error("Find password dialog failed", ex);
+                MessageBox.Show(owner, "打开找回密码时出错：\n" + ex.Message,
+                    "FolderLock", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
+        }
+
+        private void CreateAndShowRecoveryTicket(string kind, string path, string password)
+        {
+            try
+            {
+                RecoveryTicket ticket = _recovery.CreateRecord(kind, path, password);
+                if (ticket == null) return;
+                using (RecoveryTicketDialog dialog = new RecoveryTicketDialog(ticket))
+                {
+                    dialog.ShowDialog(this);
+                }
+            }
+            catch (Exception ex)
+            {
+                AppLog.Error("Could not create WeChat recovery ticket for " + path, ex);
+                MessageBox.Show(this,
+                    "对象已经加密，但微信找回凭证生成失败：\n" + ex.Message +
+                    "\n\n你仍可使用刚才设置的密码解锁。可以稍后在“找回密码”中查看说明。",
+                    "FolderLock", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            }
+        }
+
         private void ProtectFile(string file)
         {
             try
@@ -591,7 +656,8 @@ namespace FolderLock.UI
                     "设置密码后，这个文件会被加密为旁边的 .flock 容器；\n原文件会被移除，之后只有输入密码才能恢复。",
                     norm, "文件：", "设置密码", true, true, "加密并保护",
                     "密码至少 6 个字符；密码不会被保存，请务必牢记。",
-                    delegate(string pwd, string confirm) { _fileVault.EncryptFile(norm, pwd); });
+                    delegate(string pwd, string confirm) { _fileVault.EncryptFile(norm, pwd); },
+                    showRecoveryOption: true);
                 if (prompt.ShowDialog(this) == DialogResult.OK)
                 {
                     string container = FileVaultManager.ContainerPathFor(norm);
@@ -602,6 +668,7 @@ namespace FolderLock.UI
                         "\n\n以后双击 .flock 文件，或在资源管理器中右键选择“用 FolderLock 解密并打开”，输入密码即可恢复原文件。",
                         "FolderLock", MessageBoxButtons.OK, MessageBoxIcon.Information);
                     RefreshList();
+                    if (prompt.SaveRecoveryToWeChat) CreateAndShowRecoveryTicket(RecoveryManager.KindFile, container, prompt.EnteredPassword);
                 }
             }
             catch (Exception ex)
@@ -627,10 +694,13 @@ namespace FolderLock.UI
                     "解锁文件",
                     "这个文件已加密。输入正确密码后会恢复原文件并自动打开；\n解密完成后，.flock 加密容器会被移除。",
                     norm, "文件：", "密码", false, false, "解锁并打开", "",
-                    delegate(string pwd, string confirm) { restoredPath = _fileVault.UnlockFile(norm, pwd); });
+                    delegate(string pwd, string confirm) { restoredPath = _fileVault.UnlockFile(norm, pwd); },
+                    showRecovery: true);
+                prompt.RecoveryRequested += delegate { ShowFindPassword(prompt, norm); };
                 if (prompt.ShowDialog(this) == DialogResult.OK)
                 {
                     AppLog.Info("Decrypted file " + norm + " -> " + restoredPath);
+                    _recovery.RemoveForPath(norm);
                     if (!String.IsNullOrEmpty(restoredPath))
                     {
                         try
@@ -782,12 +852,14 @@ namespace FolderLock.UI
                         "上次 FolderLock 没有正常退出，加密快照也已不存在，文件夹里目前仍有未加密的内容。请设置一个新密码，把当前内容重新加密。",
                         folder, "设置新密码", true, true, "重新加密并锁定",
                         "密码至少 6 个字符；密码不会被保存，请务必牢记。",
-                        delegate(string pwd, string confirm) { _manager.RecoverOrphanLocked(folder, pwd); });
+                        delegate(string pwd, string confirm) { _manager.RecoverOrphanLocked(folder, pwd); },
+                        showRecoveryOption: true);
                     if (dialog.ShowDialog(this) == DialogResult.OK)
                     {
                         AppLog.Info("Re-encrypted orphaned plaintext folder " + folder);
                         _tray.ShowBalloonTip(2600, "FolderLock", "已重新加密并锁定：" + folder, ToolTipIcon.Info);
                         RefreshList();
+                        if (dialog.SaveRecoveryToWeChat) CreateAndShowRecoveryTicket(RecoveryManager.KindFolder, folder, dialog.EnteredPassword);
                     }
                 }
             }
