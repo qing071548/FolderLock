@@ -430,6 +430,24 @@ namespace FolderLock.UI
             return b;
         }
 
+        /// <summary>
+        /// Scale the button to the current font/DPI so its full caption is painted.
+        /// The button uses point-sized text: on high-DPI displays the glyphs grow even
+        /// when a caller supplied a fixed 96-DPI pixel width. Never shrink below minimumWidth.
+        /// </summary>
+        public int FitWidth(int minimumWidth)
+        {
+            int needed = minimumWidth;
+            if (!string.IsNullOrEmpty(Text))
+            {
+                Size measured = TextRenderer.MeasureText(Text, Font, new Size(int.MaxValue, int.MaxValue),
+                    TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine);
+                needed = Math.Max(needed, measured.Width + 16);
+            }
+            if (Width != needed) Width = needed;
+            return needed;
+        }
+
         protected override void OnMouseEnter(EventArgs e) { _hover = true; Invalidate(); base.OnMouseEnter(e); }
         protected override void OnMouseLeave(EventArgs e) { _hover = false; _press = false; Invalidate(); base.OnMouseLeave(e); }
         protected override void OnMouseDown(MouseEventArgs mevent) { _press = true; Invalidate(); base.OnMouseDown(mevent); }

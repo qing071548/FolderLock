@@ -166,7 +166,7 @@
           <ul class="hero-meta" aria-label="版本与系统信息">
             <li>Windows 10 / 11 x64</li>
             <li>v1.0.0</li>
-            <li>约 314 KB · 本地运行</li>
+<li>约 315 KB · 本地运行</li>
           </ul>
         </div>
 
@@ -466,7 +466,7 @@
             <div class="step-no">STEP 02</div>
             <span class="step-icon"><svg class="icon" aria-hidden="true"><use href="#i-folder-lock"></use></svg></span>
             <h3>选择目标，设置密码</h3>
-            <p>点击“＋ 保护文件夹”或“＋ 加密文件”，也可以直接在资源管理器右键文件或文件夹。设置至少 6 位密码，内容会被加密为隐藏的 <code>.flockvault</code> 文件夹容器或同目录的 <code>.flock</code> 单文件容器。担心忘记密码，可勾选“保存微信找回凭证（可选）”：扫码后页面会显示 26 位找回密码，可截屏或存进微信收藏。</p>
+            <p>点击“＋ 保护文件夹”或“＋ 加密文件”，也可以直接在资源管理器右键文件或文件夹。设置至少 6 位密码，内容会被加密为隐藏的 <code>.flockvault</code> 文件夹容器或同目录的 <code>.flock</code> 单文件容器。担心忘记密码，可勾选“保存手机找回凭证（可选）”：用手机浏览器扫码后，页面会显示 26 位找回密码，可点“保存到手机”下载文本文件、截屏或加入浏览器收藏/书签。</p>
           </article>
           <article class="step reveal" style="--delay: 180ms">
             <div class="step-no">STEP 03</div>
@@ -478,7 +478,7 @@
 
         <div class="steps-note reveal">
           <svg class="icon" aria-hidden="true"><use href="#i-info"></use></svg>
-          <p><strong>小提示：</strong>核心加密、单文件解锁与右键菜单都无需管理员权限；后台守护服务是可选项，安装或卸载时会请求管理员权限。删除或移动程序目录前，请先运行 <code>uninstall-shell.bat</code> 与 <code>uninstall-service.bat</code>。密码不会被保存；除非设置密码时主动保存微信找回凭证，否则<strong>忘记密码无法找回数据</strong>。找回时在主界面或密码框点击“找回密码”，输入凭证页上的 26 位找回密码即可重设新密码。</p>
+          <p><strong>小提示：</strong>核心加密、单文件解锁与右键菜单都无需管理员权限；后台守护服务是可选项，安装或卸载时会请求管理员权限。删除或移动程序目录前，请先运行 <code>uninstall-shell.bat</code> 与 <code>uninstall-service.bat</code>。密码不会被保存；除非设置密码时主动保存手机找回凭证，否则<strong>忘记密码无法找回数据</strong>。找回时在主界面或密码框点击“找回密码”，输入凭证页上的 26 位找回密码即可重设新密码。</p>
         </div>
       </div>
     </section>
@@ -528,7 +528,7 @@
                 </div>
               </div>
             </div>
-            <p class="crypto-note">密码不会保存在磁盘、注册表或日志中；日志只记录保护、解锁、单文件加解密和锁定等操作以及文件路径。若保存了微信找回凭证，程序只在 <code>data\recovery.xml</code> 中保存找回密码的校验值及加密封装的原主密钥，不保存明文找回密码。</p>
+            <p class="crypto-note">密码不会保存在磁盘、注册表或日志中；日志只记录保护、解锁、单文件加解密和锁定等操作以及文件路径。若保存了手机找回凭证，程序只在 <code>data\recovery.xml</code> 中保存找回密码的校验值及加密封装的原主密钥，不保存明文找回密码。</p>
           </div>
         </div>
 
@@ -539,7 +539,7 @@
             <ul>
               <li>FolderLock 是用户态程序，不是操作系统安全边界：本机管理员仍可停止服务、结束后台进程或删除程序文件。</li>
               <li>解锁后到重新锁定前，原文件会以明文存在于原目录，方便 Word、记事本等普通程序编辑；此时同一 Windows 账户下的其他程序也能读取。</li>
-              <li>未保存微信找回凭证时，忘记密码无法找回；不要把找回密码截屏留在同一台电脑上。任何同时拿到本机 <code>data\recovery.xml</code> 和找回密码的人都可以重设密码。不要在解锁期间强制结束后台进程。出现异常后，下次启动会要求用原密码恢复文件夹。</li>
+               <li>未保存手机找回凭证时，忘记密码无法找回；不要把保存的找回密码凭证或截屏留在同一台电脑上。任何同时拿到本机 <code>data\recovery.xml</code> 和找回密码的人都可以重设密码。不要在解锁期间强制结束后台进程。出现异常后，下次启动会要求用原密码恢复文件夹。</li>
             </ul>
             <a href="guide.html#security-boundary" target="_blank" rel="noopener">阅读完整使用与安全说明 <svg class="icon" aria-hidden="true"><use href="#i-arrow-up-right"></use></svg></a>
           </div>
@@ -572,7 +572,7 @@
           </details>
           <details class="faq-item">
             <summary><span>忘记密码还能找回吗？</span><span class="faq-plus" aria-hidden="true"></span></summary>
-            <div class="faq-answer"><p><strong>设置密码时保存了微信找回凭证就可以。</strong>在设置文件夹或单个文件密码时勾选“保存微信找回凭证（可选）”，加密完成后会弹出二维码；用微信扫码（或点“打开凭证页面”）即可查看 26 位找回密码，请截屏或存进微信收藏。忘记密码时，在主界面或密码输入框点击“找回密码”，选择目标并输入找回密码，就能重设新密码；旧找回密码和旧密码随即失效。若当时没有保存凭证，密码不会写入磁盘、注册表或日志，也就无法找回，请为重要数据保留备份。</p></div>
+            <div class="faq-answer"><p><strong>设置密码时保存了手机找回凭证就可以。</strong>在设置文件夹或单个文件密码时勾选“保存手机找回凭证（可选）”，加密完成后会弹出二维码；用手机浏览器扫码（或点“打开凭证页面”）即可查看 26 位找回密码，可点“保存到手机”下载文本文件、截屏或加入浏览器收藏/书签。忘记密码时，在主界面或密码输入框点击“找回密码”，选择目标并输入找回密码，就能重设新密码；旧找回密码和旧密码随即失效。若当时没有保存凭证，密码不会写入磁盘、注册表或日志，也就无法找回，请为重要数据保留备份。</p></div>
           </details>
           <details class="faq-item">
             <summary><span>怎么用右键菜单加密？菜单不见了怎么办？</span><span class="faq-plus" aria-hidden="true"></span></summary>
@@ -580,7 +580,7 @@
           </details>
           <details class="faq-item">
             <summary><span>单个文件加密后怎么恢复？</span><span class="faq-plus" aria-hidden="true"></span></summary>
-            <div class="faq-answer"><p>加密后的文件会变成同目录下不可读的 <code>文件名.flock</code> 容器，原文件在容器写完并校验后才会被移除。双击 <code>.flock</code>（或右键选择“用 FolderLock 解密并打开”），输入正确密码即可把原文件恢复回同目录并用默认程序打开，容器随后删除。若同目录已存在同名文件，恢复会中止并保留容器，不会覆盖。密码错误或容器被篡改时不会写出任何明文；若设置密码时保存了微信找回凭证，可在解锁密码框点“找回密码”重设密码；否则无法恢复。</p></div>
+            <div class="faq-answer"><p>加密后的文件会变成同目录下不可读的 <code>文件名.flock</code> 容器，原文件在容器写完并校验后才会被移除。双击 <code>.flock</code>（或右键选择“用 FolderLock 解密并打开”），输入正确密码即可把原文件恢复回同目录并用默认程序打开，容器随后删除。若同目录已存在同名文件，恢复会中止并保留容器，不会覆盖。密码错误或容器被篡改时不会写出任何明文；若设置密码时保存了手机找回凭证，可在解锁密码框点“找回密码”重设密码；否则无法恢复。</p></div>
           </details>
           <details class="faq-item">
             <summary><span>关闭程序或重启电脑后，保护还在吗？</span><span class="faq-plus" aria-hidden="true"></span></summary>
@@ -596,7 +596,7 @@
           </details>
           <details class="faq-item">
             <summary><span>支持哪些系统？是否需要联网？</span><span class="faq-plus" aria-hidden="true"></span></summary>
-            <div class="faq-answer"><p>支持 Windows 10 / 11 x64，需要 .NET Framework 4.8（Windows 10 / 11 通常已自带）。界面为简体中文；核心加密、解锁、自动锁定和后台守护全部在本地运行、不联网。只有使用“微信找回凭证”扫码打开官网恢复页时需要联网；找回密码放在二维码链接里，页面不会上传文件、密码或找回密码。</p></div>
+            <div class="faq-answer"><p>支持 Windows 10 / 11 x64，需要 .NET Framework 4.8（Windows 10 / 11 通常已自带）。界面为简体中文；核心加密、解锁、自动锁定和后台守护全部在本地运行、不联网。只有用手机浏览器扫码打开官网恢复页时需要联网；找回密码放在二维码链接里，页面不会上传文件、密码或找回密码。</p></div>
           </details>
         </div>
       </div>
@@ -625,7 +625,7 @@
             <ul class="download-meta" aria-label="下载信息">
               <li>Windows 10 / 11 x64</li>
               <li>v1.0.0</li>
-              <li>完整包约 314 KB</li>
+<li>完整包约 315 KB</li>
               <li>无需联网</li>
             </ul>
           </div>
@@ -642,14 +642,14 @@
             <div class="hash-head">
               <div class="hash-title">
                 <span class="hash-icon"><svg class="icon" aria-hidden="true"><use href="#i-folder-lock"></use></svg></span>
-                <div><strong>桌面程序完整包</strong><span>FolderLock-v1.0.0-win-x64.zip · 约 314 KB</span></div>
+<div><strong>桌面程序完整包</strong><span>FolderLock-v1.0.0-win-x64.zip · 约 315 KB</span></div>
               </div>
-              <button class="copy-btn" type="button" data-copy="94CDC5A126AC151C9A419E73757E58FAA634A147BFEF65EFBD1BA72AB976FA00">
+<button class="copy-btn" type="button" data-copy="E37BA3B4ED2408CB620779098BBDF1A72CD2F8099E932F076992F7ED3B74ACE5">
                 <svg class="icon" aria-hidden="true"><use href="#i-copy"></use></svg>
                 <span>复制 SHA-256</span>
               </button>
             </div>
-            <code class="hash-value">94CDC5A126AC151C9A419E73757E58FAA634A147BFEF65EFBD1BA72AB976FA00</code>
+<code class="hash-value">E37BA3B4ED2408CB620779098BBDF1A72CD2F8099E932F076992F7ED3B74ACE5</code>
             <p class="hash-foot">包含 <code>FolderLock.exe</code>、配置、README 与四个脚本。也可<a href="downloads/FolderLock.exe" download>单独下载 exe</a>。</p>
           </article>
 
@@ -659,12 +659,12 @@
                 <span class="hash-icon hash-icon--alt"><svg class="icon" aria-hidden="true"><use href="#i-doc"></use></svg></span>
                 <div><strong>完整源码包</strong><span>FolderLock-v1.0.0-source.zip · 约 235 KB</span></div>
               </div>
-              <button class="copy-btn" type="button" data-copy="306954ECAEEF4D0E86D3B3736951AC4797277BECE28362B29F272F1138F7843B">
+<button class="copy-btn" type="button" data-copy="FB6120EAABF14D6387D0C891A310A332D168D30AC6A3D40B73A2C2FB42D80120">
                 <svg class="icon" aria-hidden="true"><use href="#i-copy"></use></svg>
                 <span>复制 SHA-256</span>
               </button>
             </div>
-            <code class="hash-value">306954ECAEEF4D0E86D3B3736951AC4797277BECE28362B29F272F1138F7843B</code>
+<code class="hash-value">FB6120EAABF14D6387D0C891A310A332D168D30AC6A3D40B73A2C2FB42D80120</code>
             <p class="hash-foot">包含 C# 源码、图标资源、构建脚本与说明文档。只需 Windows 自带的 .NET Framework 4.x 编译器即可重新构建。</p>
           </article>
         </div>

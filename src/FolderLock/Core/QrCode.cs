@@ -38,7 +38,7 @@ namespace FolderLock.Core
                 }
             }
             if (version == 0)
-                throw new VaultOperationException("微信找回凭证链接过长，无法生成二维码。");
+                throw new VaultOperationException("手机找回凭证链接过长，无法生成二维码。");
 
             List<bool> bits = new List<bool>();
             AppendBits(bits, 0x4, 4);

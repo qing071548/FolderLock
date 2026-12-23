@@ -97,7 +97,7 @@ namespace FolderLock.UI
             }
             else if (status == VaultStatus.Unclean)
             {
-                primary = FlatButton.PrimaryButton("恢复…");
+                primary = FlatButton.PrimaryButton("恢复文件夹");
                 primary.Click += delegate { RaiseEvent(RecoverRequested); };
             }
             else if (status == VaultStatus.Missing)
@@ -130,13 +130,13 @@ namespace FolderLock.UI
             int right = Width - 18;
             if (_primaryButton != null)
             {
-                _primaryButton.Width = _status == VaultStatus.Unlocked ? 98 : 116;
+                _primaryButton.FitWidth(_status == VaultStatus.Unlocked ? 98 : 116);
                 _primaryButton.Left = right - _primaryButton.Width;
                 right = _primaryButton.Left - 8;
             }
             if (_secondaryButton != null)
             {
-                _secondaryButton.Width = _status == VaultStatus.Missing ? 100 : 88;
+                _secondaryButton.FitWidth(_status == VaultStatus.Missing ? 100 : 88);
                 _secondaryButton.Left = right - _secondaryButton.Width;
             }
         }
@@ -243,7 +243,11 @@ namespace FolderLock.UI
 
         private void PositionButton()
         {
-            if (_button != null) _button.Location = new Point((Width - _button.Width) / 2, 278 + TopOffset());
+            if (_button != null)
+            {
+                _button.FitWidth(236);
+                _button.Location = new Point((Width - _button.Width) / 2, 278 + TopOffset());
+            }
         }
 
         private int TopOffset()

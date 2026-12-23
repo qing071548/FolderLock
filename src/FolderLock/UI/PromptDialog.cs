@@ -123,8 +123,8 @@ namespace FolderLock.UI
         /// <summary>The password that was accepted by the last successful submit.</summary>
         public string EnteredPassword { get; private set; }
 
-        /// <summary>True when the user asked to generate a WeChat recovery ticket.</summary>
-        public bool SaveRecoveryToWeChat
+        /// <summary>True when the user asked to generate a mobile recovery ticket.</summary>
+        public bool SaveRecoveryToBrowser
         {
             get { return _saveRecoveryBox != null && _saveRecoveryBox.Checked; }
         }
@@ -249,7 +249,7 @@ namespace FolderLock.UI
             if (showRecoveryOption)
             {
                 _saveRecoveryBox = new CheckBox();
-                _saveRecoveryBox.Text = "保存微信找回凭证（可选）";
+                _saveRecoveryBox.Text = "保存手机找回凭证（可选）";
                 _saveRecoveryBox.Font = Theme.Font(8.5f, FontStyle.Regular);
                 _saveRecoveryBox.ForeColor = Theme.Muted;
                 _saveRecoveryBox.BackColor = Color.White;

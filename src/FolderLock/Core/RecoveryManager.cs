@@ -9,7 +9,7 @@ using System.Xml;
 namespace FolderLock.Core
 {
     /// <summary>
-    /// Metadata for a WeChat recovery ticket. No recovery code is written to disk;
+    /// Metadata for a mobile recovery ticket. No recovery code is written to disk;
     /// only the code-derived verifier and the wrapped master key are persisted.
     /// </summary>
     public sealed class RecoveryRecord
@@ -38,7 +38,7 @@ namespace FolderLock.Core
 
     /// <summary>
     /// Optional password recovery: a random recovery code is shown only through the
-    /// WeChat ticket page; the app stores an encrypted copy of the vault master key
+    /// mobile ticket page; the app stores an encrypted copy of the vault master key
     /// that can only be opened with that code.
     /// </summary>
     public sealed class RecoveryManager
@@ -50,7 +50,7 @@ namespace FolderLock.Core
         private const string CheckLabel = "FolderLock recovery check v1";
         private const string CodeAlphabet = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
 
-        /// <summary>The static page opened by WeChat when scanning a recovery QR.</summary>
+        /// <summary>The static page opened by a phone browser when scanning a recovery QR.</summary>
         public static string RecoveryPageBaseUrl = "https://qing071548.github.io/FolderLock/recovery.html";
 
         private readonly VaultManager _folders;

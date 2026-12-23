@@ -7,7 +7,7 @@
   <meta name="referrer" content="no-referrer">
   <meta name="theme-color" content="#eef2ff">
   <link rel="icon" type="image/png" href="assets/img/brandmark.png">
-  <title>微信找回凭证 — FolderLock 文件夹密码锁</title>
+  <title>手机找回密码 — FolderLock 文件夹密码锁</title>
   <style>
     :root {
       --ink: #151e3f;
@@ -80,6 +80,9 @@
     .btn { appearance: none; border: 0; cursor: pointer; font: 700 13.5px/1 var(--font); min-height: 42px; padding: 0 15px; border-radius: 12px; transition: transform .16s ease, box-shadow .16s ease, background .16s ease; }
     .btn:active { transform: translateY(1px); }
     .btn:focus-visible, a:focus-visible { outline: 2px solid #4d5ff2; outline-offset: 2px; }
+    .btn-save { flex: 1; color: #fff; background: linear-gradient(105deg, #6373ff, #a868f2); box-shadow: 0 9px 18px -12px rgba(0, 0, 0, .55); }
+    .btn-save:hover { filter: brightness(1.08); }
+    .btn-save.done { background: #c8f5e7; color: #0a6f58; filter: none; }
     .btn-copy { flex: 1; color: #22245d; background: #fff; box-shadow: 0 9px 18px -12px rgba(0, 0, 0, .55); }
     .btn-copy:hover { background: #f4f4ff; }
     .btn-copy.done { background: #c8f5e7; color: #0a6f58; }
@@ -134,9 +137,9 @@
     </header>
 
     <section class="ticket" aria-labelledby="ticketTitle">
-      <p class="eyebrow">WeChat Recovery Ticket</p>
-      <h1 id="ticketTitle">这是你的<br><span>微信找回密码</span></h1>
-      <p class="lead">截屏保存这张凭证，或者把当前页面存进微信收藏。以后忘记密码时，在主界面点击“找回密码”，选择下面这个对象，再输入这串找回密码即可重设新密码。</p>
+      <p class="eyebrow">Mobile Recovery Ticket</p>
+      <h1 id="ticketTitle">这是你的<br><span>手机找回密码</span></h1>
+      <p class="lead">用手机浏览器打开本页后，可点“保存到手机”，或截屏保存、把当前页面加入浏览器收藏/书签。以后忘记密码时，在主界面点击“找回密码”，选择下面这个对象，再输入这串找回密码即可重设新密码。</p>
 
       <div class="object" aria-label="找回对象">
         <div class="object-icon" id="objectIcon" aria-hidden="true"></div>
@@ -154,13 +157,14 @@
         <p class="code" id="recoveryCode" aria-label="找回密码">····-····-····-····
 ····-····-··</p>
         <div class="secret-actions">
+          <button class="btn btn-save" id="saveCode" type="button">保存到手机</button>
           <button class="btn btn-copy" id="copyCode" type="button">复制找回密码</button>
         </div>
       </div>
 
       <p class="tip">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.3 3.7 2.2 18a2 2 0 0 0 1.8 3h16a2 2 0 0 0 1.8-3L13.7 3.7a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>
-        <span>请像保护密码一样保护这张截图：任何拿到这串找回密码的人，都可以重设对应对象的密码。找回成功后，这串找回密码会立即失效，软件会生成一份新的凭证。</span>
+        <span>请像保护密码一样保护这份找回密码：任何拿到这串找回密码的人，都可以重设对应对象的密码。找回成功后，这串找回密码会立即失效，软件会生成一份新的凭证。如果浏览器未触发下载，请直接截屏保存，或收藏本页。</span>
       </p>
 
       <div class="steps">
@@ -168,7 +172,7 @@
         <ol>
           <li><b>01</b><span>打开 <strong>FolderLock</strong>，在主界面点击 <strong>找回密码</strong>；在密码输入框里也可以直接点“找回密码”。</span></li>
           <li><b>02</b><span>选择这个对象，输入上面的 26 位找回密码。</span></li>
-          <li><b>03</b><span>设置一个新密码。成功后旧凭证失效，请保存新生成的微信凭证。</span></li>
+          <li><b>03</b><span>设置一个新密码。成功后旧凭证失效，请保存新生成的手机找回凭证。</span></li>
         </ol>
       </div>
 
@@ -184,7 +188,7 @@
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/><path d="M12 8v4"/><path d="M12 16h.01"/></svg>
         </div>
         <h1 id="errorTitle">凭证链接不完整</h1>
-        <p id="errorText">没有找到找回密码信息。请回到 FolderLock 重新生成一张微信找回凭证，或使用完整的凭证链接打开本页。</p>
+        <p id="errorText">没有找到找回密码信息。请回到 FolderLock 重新生成一张手机找回凭证，或使用完整的凭证链接打开本页。</p>
         <a class="btn" href="index.html">返回 FolderLock 官网</a>
         <small>找回密码只存在于你的凭证链接里，FolderLock 服务器不会收到，也无法帮你找回它。</small>
       </div>
@@ -269,8 +273,8 @@
       var ticket = decodeToken(params.get("t"));
       if (!ticket) {
         showInvalid(location.hash.length > 1
-          ? "这串微信找回凭证链接无法识别，可能复制得不完整。请回到 FolderLock 重新生成一张微信找回凭证。"
-          : "没有找到找回密码信息。请扫描 FolderLock 生成的最新二维码，或使用完整的微信找回凭证链接打开本页。");
+          ? "这串手机找回凭证链接无法识别，可能复制得不完整。请回到 FolderLock 重新生成一张手机找回凭证。"
+          : "没有找到找回密码信息。请扫描 FolderLock 生成的最新二维码，或使用完整的手机找回凭证链接打开本页。");
         return;
       }
 
@@ -279,7 +283,29 @@
       document.getElementById("objectName").textContent = ticket.name;
       var formatted = formatCode(ticket.code);
       document.getElementById("recoveryCode").textContent = formatCodeLines(ticket.code);
-      document.title = "微信找回凭证 · " + ticket.name + " — FolderLock";
+      document.title = "手机找回凭证 · " + ticket.name + " — FolderLock";
+
+      var saveBtn = document.getElementById("saveCode");
+      saveBtn.addEventListener("click", function () {
+        var kindText = ticket.kind === "folder" ? "受保护的文件夹" : "加密的单文件";
+        var content = "FolderLock 手机找回密码\n\n" +
+          "对象：" + kindText + "\n" +
+          "名称：" + ticket.name + "\n" +
+          "找回密码：" + formatted + "\n\n" +
+          "请妥善保管这份凭证。找回成功后，这串找回密码会立即失效，并生成新的找回密码。\n";
+        var blob = new Blob(["\ufeff", content], { type: "text/plain;charset=utf-8" });
+        var url = URL.createObjectURL(blob);
+        var link = document.createElement("a");
+        link.href = url;
+        link.download = "FolderLock-找回密码.txt";
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        setTimeout(function () { URL.revokeObjectURL(url); }, 5000);
+        saveBtn.textContent = "已保存 ✓";
+        saveBtn.classList.add("done");
+        setTimeout(function () { saveBtn.textContent = "保存到手机"; saveBtn.classList.remove("done"); }, 2400);
+      });
 
       var copyBtn = document.getElementById("copyCode");
       copyBtn.addEventListener("click", function () {

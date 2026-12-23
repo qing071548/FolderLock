@@ -10,7 +10,7 @@ using FolderLock.Core;
 
 namespace FolderLock.UI
 {
-    /// <summary>Displays the one-time WeChat recovery ticket (QR, recovery code and actions).</summary>
+    /// <summary>Displays the one-time mobile recovery ticket (QR, recovery code and actions).</summary>
     public sealed class RecoveryTicketDialog : Form
     {
         private readonly RecoveryTicket _ticket;
@@ -32,16 +32,16 @@ namespace FolderLock.UI
             StartPosition = FormStartPosition.CenterParent;
             BackColor = Color.White;
             Font = Theme.Font(9.5f, FontStyle.Regular);
-            Text = "FolderLock · 保存微信找回凭证";
+            Text = "FolderLock · 保存手机找回凭证";
             DoubleBuffered = true;
 
             DialogHeader header = new DialogHeader();
-            header.Title = "保存微信找回凭证";
+            header.Title = "保存手机找回凭证";
             Controls.Add(header);
 
             int left = 28, contentW = 444;
             int y = header.Bottom + 14;
-            Label desc = MakeLabel("用微信“扫一扫”下面的二维码，打开你的找回密码凭证页。请截屏保存，或存进微信收藏。", 9.5f, Theme.Muted);
+            Label desc = MakeLabel("用手机浏览器或相机扫描下面的二维码，在手机浏览器中打开找回密码页面。可点“保存到手机”，也可以截屏保存或收藏页面。", 9.5f, Theme.Muted);
             int h = MeasureLabel(desc.Text, desc.Font, contentW);
             desc.Bounds = new Rectangle(left, y, contentW, h);
             Controls.Add(desc);
@@ -92,7 +92,7 @@ namespace FolderLock.UI
             y += h + 8;
 
             _savedBox = new CheckBox();
-            _savedBox.Text = "我已截屏保存，或已存进微信收藏";
+            _savedBox.Text = "我已截屏保存，或已将页面收藏/保存到手机";
             _savedBox.Font = Theme.Font(9.5f, FontStyle.Bold);
             _savedBox.ForeColor = Theme.Text;
             _savedBox.BackColor = Color.White;
@@ -208,7 +208,7 @@ namespace FolderLock.UI
         }
     }
 
-    /// <summary>Restore access: pick a saved WeChat recovery ticket, enter its code and set a new password.</summary>
+    /// <summary>Restore access: pick a saved mobile recovery ticket, enter its code and set a new password.</summary>
     public sealed class FindPasswordDialog : Form
     {
         private readonly RecoveryManager _recovery;
@@ -260,8 +260,8 @@ namespace FolderLock.UI
             if (_records.Count == 0)
             {
                 string msg = !String.IsNullOrEmpty(filterPath)
-                    ? "这个对象还没有保存微信找回凭证。\n\n下次设置密码（保护文件夹或加密文件）时，请勾选“保存微信找回凭证（可选）”。加密完成后会弹出二维码，用微信扫码并截屏或存进收藏即可。\n\n如果之前保存过凭证，也可以回到主界面点击“找回密码”重新查找。"
-                    : "还没有保存任何微信找回凭证。\n\n下一次保护文件夹或加密文件时，请勾选“保存微信找回凭证（可选）”。加密完成后会弹出二维码，用微信扫码并截屏或存进收藏。";
+                    ? "这个对象还没有保存手机找回凭证。\n\n下次设置密码（保护文件夹或加密文件）时，请勾选“保存手机找回凭证（可选）”。加密完成后会弹出二维码，用手机扫码打开页面并保存找回密码即可。\n\n如果之前保存过凭证，也可以回到主界面点击“找回密码”重新查找。"
+                    : "还没有保存任何手机找回凭证。\n\n下一次保护文件夹或加密文件时，请勾选“保存手机找回凭证（可选）”。加密完成后会弹出二维码，用手机扫码打开页面并保存找回密码。";
                 Label empty = new Label();
                 empty.Text = msg;
                 empty.Font = Theme.Font(10f, FontStyle.Regular);
@@ -285,7 +285,7 @@ namespace FolderLock.UI
                 return;
             }
 
-            string descText = "选择要找回的对象，输入微信凭证页显示的找回密码，然后设置一个新密码。\n找回成功后会生成新的微信找回凭证，旧的找回密码立即失效。";
+            string descText = "选择要找回的对象，输入手机找回密码页面显示的找回密码，然后设置一个新密码。\n找回成功后会生成新的手机找回凭证，旧的找回密码立即失效。";
             Label desc = MakeBody(descText, 9.5f, Theme.Muted);
             desc.Bounds = new Rectangle(left, y, contentW, RecoveryTicketDialog.MeasureLabel(descText, desc.Font, contentW));
             Controls.Add(desc);
@@ -329,7 +329,7 @@ namespace FolderLock.UI
             _codeBox.Box.Font = Theme.Font(10f, FontStyle.Regular);
             Controls.Add(_codeBox);
             y += 42 + 4;
-            Label codeHint = MakeBody("找回密码共 26 位，可含连字符；请到微信凭证页查看。", 8.5f, Theme.MutedLight);
+            Label codeHint = MakeBody("找回密码共 26 位，可含连字符；请到手机找回密码页面查看。", 8.5f, Theme.MutedLight);
             codeHint.Bounds = new Rectangle(left, y, contentW, 20);
             Controls.Add(codeHint);
             y += 20 + 10;
@@ -376,7 +376,7 @@ namespace FolderLock.UI
             Controls.Add(_showBox);
             y += 28;
 
-            _hintText = "新密码至少 6 个字符。重设成功后请用新密码解锁，并保存新的找回凭证。";
+            _hintText = "新密码至少 6 个字符。重设成功后请用新密码解锁，并保存新的手机找回凭证。";
             _error = MakeBody(_hintText, 9f, Theme.Muted);
             _error.Bounds = new Rectangle(left, y, contentW, RecoveryTicketDialog.MeasureLabel(_hintText, _error.Font, contentW));
             Controls.Add(_error);
@@ -444,7 +444,7 @@ namespace FolderLock.UI
             }
             catch (VaultWrongPasswordException)
             {
-                ShowError("找回密码不正确，请检查微信凭证页中的找回密码后重试。", true);
+                ShowError("找回密码不正确，请检查手机找回密码页面中的找回密码后重试。", true);
                 _codeBox.FocusInput(); _codeBox.Box.SelectAll();
             }
             catch (VaultOperationException ex) { ShowError(ex.Message, true); }

@@ -219,6 +219,7 @@ namespace FolderLock.UI
                 ShowInTaskbar = false;
                 Opacity = 0;
             }
+            Resize += delegate { LayoutContent(); };
             LayoutContent();
             RefreshList();
         }
@@ -259,6 +260,13 @@ namespace FolderLock.UI
             int margin = 24;
             int contentWidth = Math.Max(400, ClientSize.Width - margin * 2);
             const int buttonGap = 6;
+            // Point-sized captions grow with display DPI. Fit each button to its real
+            // text before laying the top row out from right to left, otherwise Windows
+            // paints an ellipsis even though the button was wide enough at 96 DPI.
+            _addButton.FitWidth(136);
+            _addFileButton.FitWidth(104);
+            _websiteButton.FitWidth(90);
+            _recoveryButton.FitWidth(84);
             _addButton.Left = ClientSize.Width - margin - _addButton.Width;
             _addFileButton.Left = _addButton.Left - _addFileButton.Width - buttonGap;
             _websiteButton.Left = _addFileButton.Left - _websiteButton.Width - buttonGap;
@@ -536,7 +544,7 @@ namespace FolderLock.UI
                     AppLog.Info("Protected " + folder);
                     _tray.ShowBalloonTip(2800, "FolderLock", "已加密并保护：" + folder, ToolTipIcon.Info);
                     RefreshList();
-                    if (prompt.SaveRecoveryToWeChat) CreateAndShowRecoveryTicket(RecoveryManager.KindFolder, folder, prompt.EnteredPassword);
+                    if (prompt.SaveRecoveryToBrowser) CreateAndShowRecoveryTicket(RecoveryManager.KindFolder, folder, prompt.EnteredPassword);
                 }
             }
             catch (Exception ex)
@@ -601,7 +609,7 @@ namespace FolderLock.UI
                         AppLog.Info("Password reset for " + (String.IsNullOrEmpty(filterPath) ? "selected object" : filterPath));
                         RefreshList();
                         MessageBox.Show(owner,
-                            "密码已重设。请使用新密码解锁，并保存刚刚显示的微信找回凭证。",
+                            "密码已重设。请使用新密码解锁，并保存刚刚显示的手机找回凭证。",
                             "FolderLock", MessageBoxButtons.OK, MessageBoxIcon.Information);
                     }
                 }
@@ -627,9 +635,9 @@ namespace FolderLock.UI
             }
             catch (Exception ex)
             {
-                AppLog.Error("Could not create WeChat recovery ticket for " + path, ex);
+                AppLog.Error("Could not create mobile recovery ticket for " + path, ex);
                 MessageBox.Show(this,
-                    "对象已经加密，但微信找回凭证生成失败：\n" + ex.Message +
+                    "对象已经加密，但手机找回凭证生成失败：\n" + ex.Message +
                     "\n\n你仍可使用刚才设置的密码解锁。可以稍后在“找回密码”中查看说明。",
                     "FolderLock", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             }
@@ -668,7 +676,7 @@ namespace FolderLock.UI
                         "\n\n以后双击 .flock 文件，或在资源管理器中右键选择“用 FolderLock 解密并打开”，输入密码即可恢复原文件。",
                         "FolderLock", MessageBoxButtons.OK, MessageBoxIcon.Information);
                     RefreshList();
-                    if (prompt.SaveRecoveryToWeChat) CreateAndShowRecoveryTicket(RecoveryManager.KindFile, container, prompt.EnteredPassword);
+                    if (prompt.SaveRecoveryToBrowser) CreateAndShowRecoveryTicket(RecoveryManager.KindFile, container, prompt.EnteredPassword);
                 }
             }
             catch (Exception ex)
@@ -859,7 +867,7 @@ namespace FolderLock.UI
                         AppLog.Info("Re-encrypted orphaned plaintext folder " + folder);
                         _tray.ShowBalloonTip(2600, "FolderLock", "已重新加密并锁定：" + folder, ToolTipIcon.Info);
                         RefreshList();
-                        if (dialog.SaveRecoveryToWeChat) CreateAndShowRecoveryTicket(RecoveryManager.KindFolder, folder, dialog.EnteredPassword);
+                        if (dialog.SaveRecoveryToBrowser) CreateAndShowRecoveryTicket(RecoveryManager.KindFolder, folder, dialog.EnteredPassword);
                     }
                 }
             }
