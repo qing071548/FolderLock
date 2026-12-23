@@ -1,5 +1,11 @@
 # FolderLock 文件夹密码锁
 
+> **官网：** https://qing071548.github.io/FolderLock/  
+> **下载：** [Windows 完整包](gongj/FolderLock-v1.0.0-win-x64.zip) · [完整源码包](gongj/FolderLock-v1.0.0-source.zip)  
+> **使用说明：** https://qing071548.github.io/FolderLock/guide.html  
+> **手机找回密码页面：** https://qing071548.github.io/FolderLock/recovery.html  
+> **官网源码：** [docs/](docs/)
+
 FolderLock 是一个轻量级 Windows 桌面小工具：为指定文件夹设置密码并加密其中的内容，之后每次通过 Windows 资源管理器进入该文件夹都要输入密码；密码错误不能解锁。它也可以只加密单个文件，并把加密 / 解密入口加入资源管理器右键菜单。它不依赖也不修改 Windows 文件夹权限（ACL）。
 
 > 当前版本：**v1.0.0 基础版**，适用于 Windows 10/11 x64（需要 .NET Framework 4.8，系统通常已自带）。
