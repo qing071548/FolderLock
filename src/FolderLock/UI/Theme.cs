@@ -11,34 +11,42 @@ namespace FolderLock.UI
 {
     internal static class Theme
     {
-        public static readonly Color Bg = Color.FromArgb(244, 245, 252);
-        public static readonly Color Card = Color.White;
-        public static readonly Color Primary = Color.FromArgb(84, 84, 245);
-        public static readonly Color PrimaryDark = Color.FromArgb(67, 63, 213);
-        public static readonly Color PrimaryLight = Color.FromArgb(137, 108, 255);
-        public static readonly Color PrimarySoft = Color.FromArgb(238, 240, 255);
-        public static readonly Color Text = Color.FromArgb(27, 31, 58);
-        public static readonly Color Muted = Color.FromArgb(101, 108, 144);
-        public static readonly Color MutedLight = Color.FromArgb(147, 154, 184);
-        public static readonly Color Border = Color.FromArgb(228, 231, 245);
-        public static readonly Color Soft = Color.FromArgb(247, 248, 253);
-        public static readonly Color Danger = Color.FromArgb(217, 74, 98);
-        public static readonly Color DangerSoft = Color.FromArgb(255, 241, 244);
-        public static readonly Color Success = Color.FromArgb(15, 152, 118);
-        public static readonly Color SuccessSoft = Color.FromArgb(231, 249, 243);
-        public static readonly Color Warning = Color.FromArgb(203, 126, 22);
-        public static readonly Color WarningSoft = Color.FromArgb(255, 246, 232);
-        public static readonly Color GraySoft = Color.FromArgb(242, 244, 250);
-        public static readonly Color ShadowSoft = Color.FromArgb(235, 237, 248);
-        public static readonly Color ShadowFaint = Color.FromArgb(243, 244, 251);
+        // Obsidian, brushed silver and champagne gold. Every surface is intentionally dark so
+        // the metallic highlights feel like light falling on black glass rather than pastel UI.
+        public static readonly Color Bg = Color.FromArgb(8, 10, 14);
+        public static readonly Color Card = Color.FromArgb(20, 24, 32);
+        public static readonly Color CardHigh = Color.FromArgb(29, 34, 44);
+        public static readonly Color Primary = Color.FromArgb(226, 186, 107);
+        public static readonly Color PrimaryDark = Color.FromArgb(184, 138, 66);
+        public static readonly Color PrimaryLight = Color.FromArgb(249, 229, 174);
+        public static readonly Color PrimarySoft = Color.FromArgb(44, 35, 21);
+        public static readonly Color Text = Color.FromArgb(246, 242, 232);
+        public static readonly Color Muted = Color.FromArgb(170, 174, 184);
+        public static readonly Color MutedLight = Color.FromArgb(122, 128, 140);
+        public static readonly Color Border = Color.FromArgb(45, 50, 61);
+        public static readonly Color Soft = Color.FromArgb(17, 21, 28);
+        public static readonly Color Danger = Color.FromArgb(235, 143, 133);
+        public static readonly Color DangerSoft = Color.FromArgb(44, 22, 25);
+        public static readonly Color Success = Color.FromArgb(120, 213, 176);
+        public static readonly Color SuccessSoft = Color.FromArgb(18, 38, 31);
+        public static readonly Color Warning = Color.FromArgb(231, 179, 91);
+        public static readonly Color WarningSoft = Color.FromArgb(46, 35, 21);
+        public static readonly Color GraySoft = Color.FromArgb(26, 30, 39);
+        public static readonly Color ShadowSoft = Color.FromArgb(5, 7, 10);
+        public static readonly Color ShadowFaint = Color.FromArgb(7, 9, 12);
+        public static readonly Color InputBg = Color.FromArgb(232, 235, 241);
+        public static readonly Color InputText = Color.FromArgb(23, 27, 34);
+        public static readonly Color InputBorder = Color.FromArgb(162, 169, 181);
+        public static readonly Color Silver = Color.FromArgb(197, 204, 216);
 
         private static readonly Color[] HeaderColors = new Color[]
         {
-            Color.FromArgb(63, 86, 246),
-            Color.FromArgb(102, 66, 244),
-            Color.FromArgb(162, 58, 238)
+            Color.FromArgb(7, 9, 13),
+            Color.FromArgb(20, 24, 32),
+            Color.FromArgb(42, 41, 40),
+            Color.FromArgb(83, 66, 38)
         };
-        private static readonly float[] HeaderStops = new float[] { 0f, 0.52f, 1f };
+        private static readonly float[] HeaderStops = new float[] { 0f, 0.40f, 0.76f, 1f };
 
         private static Bitmap _brandMark;
         private static bool _brandLoaded;
@@ -47,6 +55,26 @@ namespace FolderLock.UI
         public static Font Font(float points, FontStyle style)
         {
             return new Font("Microsoft YaHei UI", points, style, GraphicsUnit.Point);
+        }
+
+        public static Size Measure(string text, Font font)
+        {
+            return TextRenderer.MeasureText(text, font, new Size(int.MaxValue, int.MaxValue),
+                TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine);
+        }
+
+        // Keep a caption on one line and never clip it: step the point size down only when the
+        // unscaled layout cannot hold the measured text.
+        public static Font FitFont(string text, float points, FontStyle style, int maxWidth, float minPoints)
+        {
+            float size = points;
+            while (true)
+            {
+                Font f = Font(size, style);
+                if (Measure(text, f).Width <= maxWidth || size <= minPoints) return f;
+                f.Dispose();
+                size -= 0.5f;
+            }
         }
 
         public static GraphicsPath RoundRect(RectangleF r, float radius)
@@ -134,8 +162,8 @@ namespace FolderLock.UI
         }
 
         /// <summary>
-        /// Shared aurora header used by the main window and every dialog.
-        /// The bottom corners are rounded; pageBackground shows through beneath them.
+        /// Shared obsidian / brushed-silver / champagne-gold header used by the main window
+        /// and every dialog. The bottom corners are rounded; pageBackground shows through.
         /// </summary>
         public static void DrawHeaderBackdrop(Graphics g, Rectangle rect, float cornerRadius, Color pageBackground)
         {
@@ -160,26 +188,63 @@ namespace FolderLock.UI
                     g.SetClip(path, CombineMode.Intersect);
                     float w = rect.Width;
                     float h = rect.Height;
-                    DrawRadialGlow(g, new RectangleF(w * 0.50f, -w * 0.62f, w * 0.70f, w * 0.70f),
-                        Color.FromArgb(56, 156, 192, 255), Color.FromArgb(0, 156, 192, 255));
-                    DrawRadialGlow(g, new RectangleF(w * 0.72f, h * 0.18f, w * 0.48f, w * 0.48f),
-                        Color.FromArgb(44, 255, 128, 236), Color.FromArgb(0, 255, 128, 236));
-                    DrawRadialGlow(g, new RectangleF(w * 0.02f, h * 0.32f, w * 0.44f, h * 1.30f),
-                        Color.FromArgb(24, 116, 228, 255), Color.FromArgb(0, 116, 228, 255));
+                    // Cool brushed-silver light from the left and a warm metallic key light
+                    // at the top right. The dark base keeps labels crisp above both glows.
+                    DrawRadialGlow(g, new RectangleF(w * 0.02f, -h * 0.90f, w * 0.66f, h * 2.0f),
+                        Color.FromArgb(62, 170, 186, 207), Color.FromArgb(0, 170, 186, 207));
+                    DrawRadialGlow(g, new RectangleF(w * 0.69f, -w * 0.38f, w * 0.52f, w * 0.52f),
+                        Color.FromArgb(104, 231, 180, 94), Color.FromArgb(0, 231, 180, 94));
+                    DrawRadialGlow(g, new RectangleF(w * 0.80f, -w * 0.22f, w * 0.26f, w * 0.26f),
+                        Color.FromArgb(88, 255, 229, 168), Color.FromArgb(0, 255, 229, 168));
+                    DrawRadialGlow(g, new RectangleF(w * 0.42f, -h * 0.95f, w * 0.44f, h * 1.35f),
+                        Color.FromArgb(26, 224, 232, 245), Color.FromArgb(0, 224, 232, 245));
 
-                    using (Pen ring = new Pen(Color.FromArgb(28, 255, 255, 255), 1.4f))
+                    // Fine diagonal silver brushing: almost invisible, but gives the surface
+                    // the directional sheen of brushed metal.
+                    using (Pen strand = new Pen(Color.FromArgb(13, 231, 236, 246), 1f))
                     {
-                        g.DrawEllipse(ring, w - 176f, -70f, 228f, 228f);
+                        for (int i = 0; i < 7; i++)
+                        {
+                            float x = w * 0.12f + i * w * 0.055f;
+                            g.DrawLine(strand, x, h * 1.15f, x + h * 0.92f, -h * 0.15f);
+                        }
                     }
-                    using (Pen ring = new Pen(Color.FromArgb(22, 255, 255, 255), 1.2f))
+
+                    // Art-deco orbits: silver inner arc, champagne-gold outer arcs.
+                    using (Pen ring = new Pen(Color.FromArgb(98, 235, 202, 139), 1.7f))
                     {
-                        g.DrawEllipse(ring, w - 118f, -10f, 122f, 122f);
+                        g.DrawEllipse(ring, w - 214f, -104f, 322f, 322f);
                     }
-                    using (SolidBrush dot = new SolidBrush(Color.FromArgb(90, 255, 255, 255)))
+                    using (Pen ring = new Pen(Color.FromArgb(62, 235, 202, 139), 1.3f))
                     {
-                        g.FillEllipse(dot, w - 210f, 38f, 4.5f, 4.5f);
-                        g.FillEllipse(dot, w - 242f, 96f, 3f, 3f);
-                        g.FillEllipse(dot, w - 52f, 106f, 3.6f, 3.6f);
+                        g.DrawEllipse(ring, w - 160f, -50f, 216f, 216f);
+                    }
+                    using (Pen ring = new Pen(Color.FromArgb(42, 215, 224, 237), 1.15f))
+                    {
+                        g.DrawEllipse(ring, w - 132f, -36f, 158f, 158f);
+                    }
+                    using (SolidBrush dot = new SolidBrush(Color.FromArgb(170, 246, 220, 160)))
+                    {
+                        g.FillEllipse(dot, w - 232f, 34f, 4.8f, 4.8f);
+                        g.FillEllipse(dot, w - 66f, 108f, 3.6f, 3.6f);
+                        g.FillEllipse(dot, w - 278f, 88f, 2.8f, 2.8f);
+                    }
+                    using (SolidBrush dot = new SolidBrush(Color.FromArgb(132, 216, 225, 238)))
+                    {
+                        g.FillEllipse(dot, w - 112f, 68f, 2.6f, 2.6f);
+                        g.FillEllipse(dot, 114f, 32f, 3.2f, 3.2f);
+                    }
+
+                    // A hair-thin gold-to-silver thread along the lower edge.
+                    using (LinearGradientBrush thread = new LinearGradientBrush(
+                        new RectangleF(0f, Math.Max(0f, h - 3f), Math.Max(1f, w), 3f),
+                        Color.Transparent, Color.Transparent, 0f))
+                    {
+                        ColorBlend tb = new ColorBlend();
+                        tb.Colors = new Color[] { Color.FromArgb(0, 244, 219, 167), Color.FromArgb(174, 248, 226, 174), Color.FromArgb(0, 244, 219, 167) };
+                        tb.Positions = new float[] { 0f, 0.56f, 1f };
+                        thread.InterpolationColors = tb;
+                        g.FillRectangle(thread, 0f, Math.Max(0f, h - 2f), w, 2f);
                     }
                 }
                 finally { g.Restore(state); }
@@ -333,12 +398,12 @@ namespace FolderLock.UI
                 g.SmoothingMode = SmoothingMode.AntiAlias;
                 g.Clear(Color.Transparent);
                 using (LinearGradientBrush brush = new LinearGradientBrush(new Rectangle(0, 0, size, size),
-                    Color.FromArgb(65, 89, 247), Color.FromArgb(160, 58, 238), 60f))
+                    Color.FromArgb(48, 54, 66), Color.FromArgb(7, 9, 13), 55f))
                 using (GraphicsPath path = RoundRect(new RectangleF(1, 1, size - 2, size - 2), size * 0.24f))
                 {
                     g.FillPath(brush, path);
                 }
-                DrawLock(g, new RectangleF(size * 0.25f, size * 0.22f, size * 0.50f, size * 0.58f), Color.White);
+                DrawLock(g, new RectangleF(size * 0.25f, size * 0.22f, size * 0.50f, size * 0.58f), PrimaryLight);
                 IntPtr h = bmp.GetHicon();
                 try
                 {
@@ -382,15 +447,15 @@ namespace FolderLock.UI
         {
             FlatButton b = new FlatButton();
             b.Text = text;
-            b.BackColor = Theme.Primary;
-            b.ForeColor = Color.White;
-            b.HoverFill = Theme.PrimaryDark;
-            b.PressFill = Color.FromArgb(53, 48, 176);
-            b.NormalBorder = Color.Transparent;
-            b.HoverBorder = Color.Transparent;
-            b.GradientEnd = Theme.PrimaryLight;
-            b.HoverGradientEnd = Color.FromArgb(112, 82, 238);
-            b.PressGradientEnd = Color.FromArgb(85, 62, 207);
+            b.BackColor = Color.FromArgb(248, 223, 159);
+            b.ForeColor = Color.FromArgb(25, 18, 8);
+            b.HoverFill = Color.FromArgb(255, 239, 190);
+            b.PressFill = Color.FromArgb(206, 159, 84);
+            b.NormalBorder = Color.FromArgb(255, 235, 190);
+            b.HoverBorder = Color.FromArgb(255, 249, 223);
+            b.GradientEnd = Color.FromArgb(205, 159, 88);
+            b.HoverGradientEnd = Color.FromArgb(235, 191, 112);
+            b.PressGradientEnd = Color.FromArgb(169, 120, 58);
             return b;
         }
 
@@ -398,12 +463,12 @@ namespace FolderLock.UI
         {
             FlatButton b = new FlatButton();
             b.Text = text;
-            b.BackColor = Color.White;
-            b.ForeColor = Theme.Text;
-            b.HoverFill = Theme.Soft;
-            b.PressFill = Theme.GraySoft;
+            b.BackColor = Color.FromArgb(27, 32, 41);
+            b.ForeColor = Theme.Silver;
+            b.HoverFill = Color.FromArgb(40, 46, 58);
+            b.PressFill = Color.FromArgb(19, 23, 30);
             b.NormalBorder = Theme.Border;
-            b.HoverBorder = Color.FromArgb(204, 210, 234);
+            b.HoverBorder = Theme.Primary;
             return b;
         }
 
@@ -411,12 +476,12 @@ namespace FolderLock.UI
         {
             FlatButton b = new FlatButton();
             b.Text = text;
-            b.BackColor = Theme.PrimarySoft;
-            b.ForeColor = Theme.PrimaryDark;
-            b.HoverFill = Color.FromArgb(227, 231, 255);
-            b.PressFill = Color.FromArgb(216, 221, 255);
-            b.NormalBorder = Color.FromArgb(218, 224, 255);
-            b.HoverBorder = Color.FromArgb(190, 199, 250);
+            b.BackColor = Color.FromArgb(33, 29, 22);
+            b.ForeColor = Theme.PrimaryLight;
+            b.HoverFill = Color.FromArgb(47, 39, 26);
+            b.PressFill = Color.FromArgb(29, 24, 16);
+            b.NormalBorder = Color.FromArgb(89, 71, 41);
+            b.HoverBorder = Theme.Primary;
             return b;
         }
 
@@ -425,8 +490,8 @@ namespace FolderLock.UI
             FlatButton b = SecondaryButton(text);
             b.ForeColor = Theme.Danger;
             b.HoverFill = Theme.DangerSoft;
-            b.PressFill = Color.FromArgb(255, 228, 233);
-            b.HoverBorder = Color.FromArgb(247, 202, 211);
+            b.PressFill = Color.FromArgb(60, 26, 29);
+            b.HoverBorder = Color.FromArgb(180, 105, 94);
             return b;
         }
 
@@ -440,9 +505,8 @@ namespace FolderLock.UI
             int needed = minimumWidth;
             if (!string.IsNullOrEmpty(Text))
             {
-                Size measured = TextRenderer.MeasureText(Text, Font, new Size(int.MaxValue, int.MaxValue),
-                    TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine);
-                needed = Math.Max(needed, measured.Width + 16);
+                Size measured = Theme.Measure(Text, Font);
+                needed = Math.Max(needed, measured.Width + 22);
             }
             if (Width != needed) Width = needed;
             return needed;
@@ -462,10 +526,10 @@ namespace FolderLock.UI
             Color fill, end, border, fore;
             if (!Enabled)
             {
-                fill = Color.FromArgb(222, 225, 240);
+                fill = Color.FromArgb(31, 35, 44);
                 end = Color.Empty;
-                border = fill;
-                fore = Color.FromArgb(132, 139, 170);
+                border = Color.FromArgb(48, 53, 64);
+                fore = Color.FromArgb(105, 112, 125);
             }
             else
             {
@@ -494,11 +558,11 @@ namespace FolderLock.UI
                 Theme.DrawRounded(g, rect, Radius, fill, border, 1f);
             }
             TextRenderer.DrawText(g, Text, Font, new Rectangle(4, 0, Width - 8, Height), fore,
-                TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix | TextFormatFlags.EndEllipsis);
+                TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix | TextFormatFlags.NoPadding);
             if (Focused && ShowFocusCues && Enabled)
             {
                 RectangleF focus = new RectangleF(3f, 3f, Width - 7f, Height - 7f);
-                Color ringColor = ForeColor == Color.White ? Color.FromArgb(190, Color.White) : Color.FromArgb(140, Theme.Primary);
+                Color ringColor = Color.FromArgb(190, Theme.Primary);
                 using (Pen pen = new Pen(ringColor, 1f))
                 using (GraphicsPath path = Theme.RoundRect(focus, Math.Max(1, Radius - 3)))
                 {
@@ -518,7 +582,7 @@ namespace FolderLock.UI
         {
             Dock = DockStyle.Top;
             Height = 84;
-            BackColor = Color.White;
+            BackColor = Theme.Bg;
             SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint |
                      ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
         }
@@ -526,20 +590,26 @@ namespace FolderLock.UI
         protected override void OnPaint(PaintEventArgs e)
         {
             Graphics g = e.Graphics;
-            Theme.DrawHeaderBackdrop(g, ClientRectangle, 22f, Color.White);
+            Theme.DrawHeaderBackdrop(g, ClientRectangle, 22f, Theme.Bg);
             int mark = 40;
             int my = (Height - mark) / 2;
             Theme.DrawBrandMark(g, new RectangleF(24f, my, mark, mark));
-            using (Font f = Theme.Font(14f, FontStyle.Bold))
-            {
-                TextRenderer.DrawText(g, Title, f, new Rectangle(76, 0, Width - 196, Height), Color.White,
-                    TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix | TextFormatFlags.EndEllipsis);
-            }
             using (Font small = Theme.Font(7.5f, FontStyle.Bold))
             {
-                TextRenderer.DrawText(g, "FOLDERLOCK", small, new Rectangle(0, 0, Width - 24, Height),
-                    Color.FromArgb(170, 255, 255, 255),
-                    TextFormatFlags.Right | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
+                Size tagSize = Theme.Measure("FOLDERLOCK", small);
+                int titleMax = Math.Max(80, Width - 76 - tagSize.Width - 38);
+                using (Font f = Theme.FitFont(Title ?? "", 14f, FontStyle.Bold, titleMax, 9f))
+                {
+                    Size ts = Theme.Measure(Title ?? "", f);
+                    TextRenderer.DrawText(g, Title ?? "", f,
+                        new Rectangle(76, Math.Max(0, (Height - ts.Height) / 2), ts.Width + 4, ts.Height + 2),
+                        Color.FromArgb(249, 246, 239),
+                        TextFormatFlags.Left | TextFormatFlags.Top | TextFormatFlags.NoPrefix | TextFormatFlags.NoPadding);
+                }
+                TextRenderer.DrawText(g, "FOLDERLOCK", small,
+                    new Rectangle(Width - 24 - tagSize.Width - 2, Math.Max(0, (Height - tagSize.Height) / 2), tagSize.Width + 4, tagSize.Height + 2),
+                    Color.FromArgb(232, 205, 151),
+                    TextFormatFlags.Left | TextFormatFlags.Top | TextFormatFlags.NoPrefix | TextFormatFlags.NoPadding);
             }
         }
     }

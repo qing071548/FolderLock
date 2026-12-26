@@ -13,8 +13,8 @@ namespace FolderLock.UI
         {
             SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint |
                      ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
-            BackColor = Color.White;
-            ForeColor = Theme.Muted;
+            BackColor = Theme.Bg;
+            ForeColor = Color.FromArgb(55, 64, 79);
             UseMnemonic = false;
             AutoSize = false;
         }
@@ -23,12 +23,16 @@ namespace FolderLock.UI
         {
             Graphics g = e.Graphics;
             g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
-            g.Clear(Parent != null ? Parent.BackColor : Color.White);
+            g.Clear(Parent != null ? Parent.BackColor : Theme.Bg);
             Theme.DrawRounded(g, new RectangleF(0.5f, 0.5f, Math.Max(1f, Width - 1.5f), Math.Max(1f, Height - 1.5f)),
-                9f, Theme.Soft, Color.FromArgb(235, 237, 248), 1f);
-            TextRenderer.DrawText(g, Text, Font, new Rectangle(14, 0, Math.Max(10, Width - 28), Height), ForeColor,
-                TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix |
-                TextFormatFlags.EndEllipsis | TextFormatFlags.NoPadding);
+                9f, Theme.InputBg, Theme.InputBorder, 1f);
+            int textWidth = Math.Max(10, Width - 28);
+            using (Font fitted = Theme.FitFont(Text ?? "", Font.Size, Font.Style, textWidth, 5.5f))
+            {
+                TextRenderer.DrawText(g, Text ?? "", fitted, new Rectangle(14, 0, textWidth, Height), ForeColor,
+                    TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix |
+                    TextFormatFlags.NoPadding | TextFormatFlags.SingleLine);
+            }
         }
     }
 
@@ -42,11 +46,11 @@ namespace FolderLock.UI
         {
             SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint |
                      ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
-            BackColor = Color.White;
+            BackColor = Theme.Bg;
             Box.BorderStyle = BorderStyle.None;
             Box.Font = Theme.Font(10.5f, FontStyle.Regular);
-            Box.BackColor = Color.White;
-            Box.ForeColor = Theme.Text;
+            Box.BackColor = Theme.InputBg;
+            Box.ForeColor = Theme.InputText;
             Box.UseSystemPasswordChar = true;
             Box.Enter += delegate { _focused = true; Invalidate(); };
             Box.Leave += delegate { _focused = false; Invalidate(); };
@@ -86,10 +90,10 @@ namespace FolderLock.UI
         {
             Graphics g = e.Graphics;
             g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
-            g.Clear(Parent != null ? Parent.BackColor : Color.White);
-            Color border = _focused ? Theme.Primary : Theme.Border;
+            g.Clear(Parent != null ? Parent.BackColor : Theme.Bg);
+            Color border = _focused ? Theme.Primary : Theme.InputBorder;
             float width = _focused ? 1.6f : 1f;
-            Theme.DrawRounded(g, new RectangleF(0.8f, 0.8f, Width - 2.1f, Height - 2.1f), 11f, Color.White, border, width);
+            Theme.DrawRounded(g, new RectangleF(0.8f, 0.8f, Width - 2.1f, Height - 2.1f), 11f, Theme.InputBg, border, width);
         }
     }
 
@@ -107,9 +111,12 @@ namespace FolderLock.UI
         private readonly CheckBox _showBox;
         private readonly CheckBox _saveRecoveryBox;
         private readonly FlatButton _recoveryButton;
+        private readonly FlatButton _removeButton;
         private readonly FlatButton _ok;
         private readonly FlatButton _cancel;
         private readonly Action<string, string> _attempt;
+        private readonly Action<string, string> _removeAttempt;
+        private readonly string _removeConfirmation;
         private readonly bool _confirmField;
         private readonly bool _enforceMinLength;
         private readonly string _primaryText;
@@ -123,6 +130,9 @@ namespace FolderLock.UI
         /// <summary>The password that was accepted by the last successful submit.</summary>
         public string EnteredPassword { get; private set; }
 
+        /// <summary>True when the user chose to remove folder protection from this prompt.</summary>
+        public bool ProtectionRemoved { get; private set; }
+
         /// <summary>True when the user asked to generate a mobile recovery ticket.</summary>
         public bool SaveRecoveryToBrowser
         {
@@ -131,17 +141,21 @@ namespace FolderLock.UI
 
         public PromptDialog(string title, string description, string folderPath, string passwordLabel,
             bool confirmField, bool enforceMinLength, string primaryText, string hint, Action<string, string> attempt,
-            bool showRecovery = false, bool showRecoveryOption = false)
+            bool showRecovery = false, bool showRecoveryOption = false, string removeText = null,
+            Action<string, string> removeAttempt = null, string removeConfirmation = null)
             : this(title, description, folderPath, "文件夹：", passwordLabel, confirmField, enforceMinLength, primaryText, hint, attempt,
-                showRecovery, showRecoveryOption)
+                showRecovery, showRecoveryOption, removeText, removeAttempt, removeConfirmation)
         {
         }
 
         public PromptDialog(string title, string description, string itemPath, string pathPrefix, string passwordLabel,
             bool confirmField, bool enforceMinLength, string primaryText, string hint, Action<string, string> attempt,
-            bool showRecovery = false, bool showRecoveryOption = false)
+            bool showRecovery = false, bool showRecoveryOption = false, string removeText = null,
+            Action<string, string> removeAttempt = null, string removeConfirmation = null)
         {
             _attempt = attempt;
+            _removeAttempt = removeAttempt;
+            _removeConfirmation = removeConfirmation;
             _confirmField = confirmField;
             _enforceMinLength = enforceMinLength;
             _primaryText = primaryText;
@@ -155,17 +169,17 @@ namespace FolderLock.UI
             ShowInTaskbar = false;
             ShowIcon = false;
             StartPosition = FormStartPosition.CenterScreen;
-            BackColor = Color.White;
+            BackColor = Theme.Bg;
             Font = Theme.Font(9.5f, FontStyle.Regular);
             Text = "FolderLock · " + title;
-            ClientSize = new Size(500, 420);
+            ClientSize = new Size(removeAttempt == null ? 500 : 596, 420);
             DoubleBuffered = true;
 
             DialogHeader header = new DialogHeader();
             header.Title = title;
             Controls.Add(header);
 
-            int left = 28, contentW = 444;
+            int left = 28, contentW = removeAttempt == null ? 444 : 540;
             int y = header.Bottom + 18;
             Font descFont = Theme.Font(9.5f, FontStyle.Regular);
             Size measured = TextRenderer.MeasureText(description, descFont, new Size(contentW, 200),
@@ -175,7 +189,7 @@ namespace FolderLock.UI
             desc.Text = description;
             desc.Font = descFont;
             desc.ForeColor = Theme.Muted;
-            desc.BackColor = Color.White;
+            desc.BackColor = Theme.Bg;
             desc.AutoSize = false;
             desc.Bounds = new Rectangle(left, y, contentW, descH);
             desc.UseMnemonic = false;
@@ -194,11 +208,12 @@ namespace FolderLock.UI
             pwdLabel.Text = passwordLabel;
             pwdLabel.Font = Theme.Font(9.5f, FontStyle.Bold);
             pwdLabel.ForeColor = Theme.Text;
-            pwdLabel.BackColor = Color.White;
+            pwdLabel.BackColor = Theme.Bg;
             pwdLabel.AutoSize = true;
             pwdLabel.Location = new Point(left, y);
             Controls.Add(pwdLabel);
-            y += 24;
+            int pwdLabelH = Math.Max(24, TextRenderer.MeasureText(pwdLabel.Text, pwdLabel.Font).Height + 2);
+            y += pwdLabelH;
 
             _pwdBox = new RoundedTextBox();
             _pwdBox.Bounds = new Rectangle(left, y, contentW, 42);
@@ -214,11 +229,12 @@ namespace FolderLock.UI
                 confirmLabel.Text = "确认密码";
                 confirmLabel.Font = Theme.Font(9.5f, FontStyle.Bold);
                 confirmLabel.ForeColor = Theme.Text;
-                confirmLabel.BackColor = Color.White;
+                confirmLabel.BackColor = Theme.Bg;
                 confirmLabel.AutoSize = true;
                 confirmLabel.Location = new Point(left, y);
                 Controls.Add(confirmLabel);
-                y += 24;
+                int confirmLabelH = Math.Max(24, TextRenderer.MeasureText(confirmLabel.Text, confirmLabel.Font).Height + 2);
+                y += confirmLabelH;
 
                 _confirmBox = new RoundedTextBox();
                 _confirmBox.Bounds = new Rectangle(left, y, contentW, 42);
@@ -233,11 +249,10 @@ namespace FolderLock.UI
             _showBox.Text = "显示密码";
             _showBox.Font = Theme.Font(8.5f, FontStyle.Regular);
             _showBox.ForeColor = Theme.Muted;
-            _showBox.BackColor = Color.White;
+            _showBox.BackColor = Theme.Bg;
             _showBox.AutoSize = true;
             _showBox.Cursor = Cursors.Hand;
             Size showSize = _showBox.GetPreferredSize(Size.Empty);
-            _showBox.Location = new Point(left + contentW - showSize.Width, y);
             _showBox.CheckedChanged += delegate
             {
                 bool hidden = !_showBox.Checked;
@@ -252,13 +267,30 @@ namespace FolderLock.UI
                 _saveRecoveryBox.Text = "保存手机找回凭证（可选）";
                 _saveRecoveryBox.Font = Theme.Font(8.5f, FontStyle.Regular);
                 _saveRecoveryBox.ForeColor = Theme.Muted;
-                _saveRecoveryBox.BackColor = Color.White;
+                _saveRecoveryBox.BackColor = Theme.Bg;
                 _saveRecoveryBox.AutoSize = true;
                 _saveRecoveryBox.Cursor = Cursors.Hand;
-                _saveRecoveryBox.Location = new Point(left, y);
                 Controls.Add(_saveRecoveryBox);
             }
-            y += 28;
+            Size saveSize = _saveRecoveryBox == null ? Size.Empty : _saveRecoveryBox.GetPreferredSize(Size.Empty);
+            if (_saveRecoveryBox != null && saveSize.Width + showSize.Width + 14 <= contentW)
+            {
+                int rowH = Math.Max(saveSize.Height, showSize.Height);
+                _saveRecoveryBox.Location = new Point(left, y + (rowH - saveSize.Height) / 2);
+                _showBox.Location = new Point(left + contentW - showSize.Width, y + (rowH - showSize.Height) / 2);
+                y += rowH + 4;
+            }
+            else if (_saveRecoveryBox != null)
+            {
+                _saveRecoveryBox.Location = new Point(left, y);
+                _showBox.Location = new Point(left + contentW - showSize.Width, y + saveSize.Height + 2);
+                y += saveSize.Height + 2 + showSize.Height + 4;
+            }
+            else
+            {
+                _showBox.Location = new Point(left + contentW - showSize.Width, y);
+                y += showSize.Height + 4;
+            }
 
             _error = new Label();
             _error.AutoSize = false;
@@ -266,7 +298,7 @@ namespace FolderLock.UI
             int hintH = Math.Max(38, TextRenderer.MeasureText(hint ?? "", errorFont, new Size(contentW, 200),
                 TextFormatFlags.WordBreak | TextFormatFlags.TextBoxControl | TextFormatFlags.NoPrefix).Height + 4);
             _error.Bounds = new Rectangle(left, y, contentW, hintH);
-            _error.BackColor = Color.White;
+            _error.BackColor = Theme.Bg;
             _error.Font = errorFont;
             _error.ForeColor = Theme.Muted;
             _error.Text = hint ?? "";
@@ -288,6 +320,15 @@ namespace FolderLock.UI
                 Controls.Add(_recoveryButton);
             }
 
+            if (removeAttempt != null && !String.IsNullOrWhiteSpace(removeText))
+            {
+                _removeButton = FlatButton.DangerSecondaryButton(removeText);
+                _removeButton.Radius = 11;
+                _removeButton.Font = Theme.Font(9.5f, FontStyle.Bold);
+                _removeButton.Click += delegate { SubmitRemoval(); };
+                Controls.Add(_removeButton);
+            }
+
             _cancel = FlatButton.SecondaryButton("取消");
             _cancel.Bounds = new Rectangle(left + contentW - 128 - 10 - 88, y, 88, 40);
             _cancel.Radius = 11;
@@ -300,8 +341,34 @@ namespace FolderLock.UI
             _ok.Click += delegate { Submit(); };
             Controls.Add(_ok);
 
+            int okW = _ok.FitWidth(128);
+            int cancelW = _cancel.FitWidth(88);
+            int recoveryW = _recoveryButton == null ? 0 : _recoveryButton.FitWidth(96);
+            int removeW = _removeButton == null ? 0 : _removeButton.FitWidth(96);
+            int leftGroupW = recoveryW + removeW + (_recoveryButton != null && _removeButton != null ? 10 : 0);
+            int rightGroupW = cancelW + 10 + okW;
+            if (leftGroupW > 0)
+            {
+                int neededWidth = left + leftGroupW + 16 + rightGroupW + left;
+                if (neededWidth > ClientSize.Width)
+                {
+                    ClientSize = new Size(neededWidth, ClientSize.Height);
+                    contentW = neededWidth - left * 2;
+                }
+            }
+            _ok.Bounds = new Rectangle(left + contentW - okW, y, okW, 40);
+            _cancel.Bounds = new Rectangle(_ok.Left - 10 - cancelW, y, cancelW, 40);
+            if (_recoveryButton != null)
+            {
+                _recoveryButton.Bounds = new Rectangle(left, y, recoveryW, 40);
+            }
+            if (_removeButton != null)
+            {
+                _removeButton.Bounds = new Rectangle(left + recoveryW + (_recoveryButton == null ? 0 : 10), y, removeW, 40);
+            }
+
             y += 40 + 24;
-            ClientSize = new Size(500, y);
+            ClientSize = new Size(contentW + left * 2, y);
             AcceptButton = _ok;
             CancelButton = _cancel;
         }
@@ -373,6 +440,53 @@ namespace FolderLock.UI
             }
         }
 
+        private void SubmitRemoval()
+        {
+            if (_busy || _removeAttempt == null) return;
+            string pwd = _pwdTextBox.Text;
+            if (String.IsNullOrEmpty(pwd))
+            {
+                ShowError("请输入密码。", true);
+                _pwdBox.FocusInput();
+                return;
+            }
+            string confirmation = String.IsNullOrEmpty(_removeConfirmation)
+                ? "移除保护后，文件夹中的内容将被解密并保持未加密状态，并且不再需要密码。\n\n此操作不可撤销，确定要移除保护吗？"
+                : _removeConfirmation;
+            DialogResult answer = MessageBox.Show(this, confirmation, "FolderLock", MessageBoxButtons.YesNo,
+                MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2);
+            if (answer != DialogResult.Yes) return;
+
+            SetBusy(true);
+            try
+            {
+                _removeAttempt(pwd, "");
+                EnteredPassword = pwd;
+                ProtectionRemoved = true;
+                DialogResult = DialogResult.OK;
+                Close();
+            }
+            catch (VaultWrongPasswordException)
+            {
+                ShowError("密码错误，请重试。", true);
+                _pwdBox.FocusInput();
+                _pwdBox.Box.SelectAll();
+            }
+            catch (VaultOperationException ex) { ShowError(ex.Message, true); _pwdBox.FocusInput(); }
+            catch (VaultCorruptedException ex) { ShowError(ex.Message, true); _pwdBox.FocusInput(); }
+            catch (UnauthorizedAccessException ex) { ShowError("没有访问权限或文件被占用：" + ex.Message, true); }
+            catch (IOException ex) { ShowError("读写文件失败：" + ex.Message, true); }
+            catch (Exception ex)
+            {
+                AppLog.Error("Password prompt removal failed", ex);
+                ShowError("操作失败：" + ex.Message, true);
+            }
+            finally
+            {
+                if (!IsDisposed) SetBusy(false);
+            }
+        }
+
         private void ShowError(string message, bool danger)
         {
             _error.ForeColor = danger ? Theme.Danger : Theme.Muted;
@@ -387,6 +501,7 @@ namespace FolderLock.UI
             _cancel.Enabled = !busy;
             _showBox.Enabled = !busy;
             if (_recoveryButton != null) _recoveryButton.Enabled = !busy;
+            if (_removeButton != null) _removeButton.Enabled = !busy;
             if (_saveRecoveryBox != null) _saveRecoveryBox.Enabled = !busy;
             _ok.Text = busy ? "处理中…" : _primaryText;
             if (busy) { _error.ForeColor = Theme.Muted; _error.Text = "正在处理，请稍候…"; }
@@ -426,7 +541,7 @@ namespace FolderLock.UI
             ShowInTaskbar = false;
             ShowIcon = false;
             StartPosition = FormStartPosition.CenterScreen;
-            BackColor = Color.White;
+            BackColor = Theme.Bg;
             Font = Theme.Font(9.5f, FontStyle.Regular);
             Text = "FolderLock · 恢复文件夹";
             ClientSize = new Size(520, 512);
@@ -437,91 +552,114 @@ namespace FolderLock.UI
             Controls.Add(header);
 
             int left = 28, contentW = 464, right = 492;
+            Font descFont = Theme.Font(9.5f, FontStyle.Regular);
+            string descText = "上次没有正常锁定，这个文件夹目前仍留有可读的明文。请选择恢复方式，然后输入原密码。";
+            Size descMeasure = TextRenderer.MeasureText(descText, descFont, new Size(contentW, 200),
+                TextFormatFlags.WordBreak | TextFormatFlags.TextBoxControl | TextFormatFlags.NoPrefix);
+            int descH = Math.Max(24, descMeasure.Height + 4);
+            int y = header.Bottom + 18;
             Label desc = new Label();
-            desc.Text = "上次没有正常锁定，这个文件夹目前仍留有可读的明文。请选择恢复方式，然后输入原密码。";
-            desc.Font = Theme.Font(9.5f, FontStyle.Regular);
+            desc.Text = descText;
+            desc.Font = descFont;
             desc.ForeColor = Theme.Muted;
-            desc.BackColor = Color.White;
+            desc.BackColor = Theme.Bg;
             desc.AutoSize = false;
-            desc.Bounds = new Rectangle(left, 102, contentW, 48);
+            desc.Bounds = new Rectangle(left, y, contentW, descH);
             desc.UseMnemonic = false;
             Controls.Add(desc);
+            y += descH + 12;
 
             PathPill pathLabel = new PathPill();
             pathLabel.Text = "文件夹：" + folderPath;
             pathLabel.Font = Theme.Font(8.5f, FontStyle.Regular);
-            pathLabel.Bounds = new Rectangle(left, 160, contentW, 32);
+            pathLabel.Bounds = new Rectangle(left, y, contentW, 32);
             _toolTip.SetToolTip(pathLabel, folderPath);
             Controls.Add(pathLabel);
+            y += 32 + 14;
 
             _keep = new RadioButton();
             _keep.Text = "重新加密当前内容（保留解锁后所做的修改）";
             _keep.Font = Theme.Font(9.5f, FontStyle.Regular);
             _keep.ForeColor = Theme.Text;
-            _keep.BackColor = Color.White;
+            _keep.BackColor = Theme.Bg;
             _keep.AutoSize = true;
             _keep.Checked = true;
-            _keep.Location = new Point(left, 210);
+            _keep.Location = new Point(left, y);
             Controls.Add(_keep);
+            y += _keep.GetPreferredSize(Size.Empty).Height + 2;
 
             _discard = new RadioButton();
             _discard.Text = "放弃未保存的修改，恢复上次加密的快照";
             _discard.Font = Theme.Font(9.5f, FontStyle.Regular);
             _discard.ForeColor = Theme.Text;
-            _discard.BackColor = Color.White;
+            _discard.BackColor = Theme.Bg;
             _discard.AutoSize = true;
-            _discard.Location = new Point(left, 244);
+            _discard.Location = new Point(left, y);
             Controls.Add(_discard);
+            y += _discard.GetPreferredSize(Size.Empty).Height + 12;
 
             Label pwdLabel = new Label();
             pwdLabel.Text = "原密码";
             pwdLabel.Font = Theme.Font(9.5f, FontStyle.Bold);
             pwdLabel.ForeColor = Theme.Text;
-            pwdLabel.BackColor = Color.White;
+            pwdLabel.BackColor = Theme.Bg;
             pwdLabel.AutoSize = true;
-            pwdLabel.Location = new Point(left, 290);
+            pwdLabel.Location = new Point(left, y);
             Controls.Add(pwdLabel);
+            y += Math.Max(24, TextRenderer.MeasureText(pwdLabel.Text, pwdLabel.Font).Height + 2);
 
             _pwdBox = new RoundedTextBox();
-            _pwdBox.Bounds = new Rectangle(left, 314, contentW, 42);
+            _pwdBox.Bounds = new Rectangle(left, y, contentW, 42);
             _pwdBox.AccessibleName = "原密码";
             _pwdTextBox = _pwdBox.Box;
             _pwdTextBox.AccessibleName = "原密码";
             Controls.Add(_pwdBox);
+            y += 42 + 6;
 
             _showBox = new CheckBox();
             _showBox.Text = "显示密码";
             _showBox.Font = Theme.Font(8.5f, FontStyle.Regular);
             _showBox.ForeColor = Theme.Muted;
-            _showBox.BackColor = Color.White;
+            _showBox.BackColor = Theme.Bg;
             _showBox.AutoSize = true;
             _showBox.Cursor = Cursors.Hand;
             Size showSize = _showBox.GetPreferredSize(Size.Empty);
-            _showBox.Location = new Point(left + contentW - showSize.Width, 362);
+            _showBox.Location = new Point(left + contentW - showSize.Width, y);
             _showBox.CheckedChanged += delegate { _pwdBox.UseSystemPasswordChar = !_showBox.Checked; };
             Controls.Add(_showBox);
+            y += showSize.Height + 6;
 
             _error = new Label();
             _error.AutoSize = false;
-            _error.Bounds = new Rectangle(left, 394, contentW, 38);
-            _error.BackColor = Color.White;
-            _error.Font = Theme.Font(9f, FontStyle.Regular);
+            string hint = "密码用于验证你的身份，恢复过程不会上传任何内容。";
+            Font errorFont = Theme.Font(9f, FontStyle.Regular);
+            int hintH = Math.Max(24, TextRenderer.MeasureText(hint, errorFont, new Size(contentW, 200),
+                TextFormatFlags.WordBreak | TextFormatFlags.TextBoxControl | TextFormatFlags.NoPrefix).Height + 4);
+            _error.Bounds = new Rectangle(left, y, contentW, hintH);
+            _error.BackColor = Theme.Bg;
+            _error.Font = errorFont;
             _error.ForeColor = Theme.Muted;
-            _error.Text = "密码用于验证你的身份，恢复过程不会上传任何内容。";
+            _error.Text = hint;
             _error.UseMnemonic = false;
             Controls.Add(_error);
+            y += hintH + 8;
 
             _cancel = FlatButton.SecondaryButton("稍后处理");
-            _cancel.Bounds = new Rectangle(right - 128 - 10 - 88, 440, 88, 40);
+            _cancel.Bounds = new Rectangle(left, y, 88, 40);
             _cancel.Radius = 11;
             _cancel.DialogResult = DialogResult.Cancel;
             Controls.Add(_cancel);
 
             _ok = FlatButton.PrimaryButton("执行恢复");
-            _ok.Bounds = new Rectangle(right - 128, 440, 128, 40);
+            _ok.Bounds = new Rectangle(right - 128, y, 128, 40);
             _ok.Radius = 11;
             _ok.Click += delegate { Submit(); };
             Controls.Add(_ok);
+            int okW = _ok.FitWidth(128);
+            int cancelW = _cancel.FitWidth(88);
+            _ok.Bounds = new Rectangle(right - okW, y, okW, 40);
+            _cancel.Bounds = new Rectangle(_ok.Left - 10 - cancelW, y, cancelW, 40);
+            ClientSize = new Size(520, y + 40 + 22);
             AcceptButton = _ok;
             CancelButton = _cancel;
         }

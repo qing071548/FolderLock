@@ -1,7 +1,9 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Security.Cryptography;
 using System.Text;
+using System.Xml;
 
 namespace FolderLock.Core
 {
@@ -110,10 +112,43 @@ namespace FolderLock.Core
     }
 
     /// <summary>
+    /// A temporarily unlocked file. The original encrypted container is kept as the
+    /// protection record; re-locking uses the same master key so recovery tickets remain valid.
+    /// </summary>
+    public sealed class FileVaultSession : IDisposable
+    {
+        public string ContainerPath { get; private set; }
+        public string PlaintextPath { get; private set; }
+        internal FileVaultHeader Header { get; private set; }
+        internal byte[] MasterKey { get; private set; }
+        internal byte[] PasswordMacKey { get; private set; }
+        private bool _disposed;
+
+        internal FileVaultSession(string containerPath, string plaintextPath, FileVaultHeader header,
+            byte[] masterKey, byte[] passwordMacKey)
+        {
+            ContainerPath = containerPath;
+            PlaintextPath = plaintextPath;
+            Header = header;
+            MasterKey = (byte[])masterKey.Clone();
+            PasswordMacKey = (byte[])passwordMacKey.Clone();
+        }
+
+        public void Dispose()
+        {
+            if (_disposed) return;
+            _disposed = true;
+            if (MasterKey != null) { Array.Clear(MasterKey, 0, MasterKey.Length); MasterKey = null; }
+            if (PasswordMacKey != null) { Array.Clear(PasswordMacKey, 0, PasswordMacKey.Length); PasswordMacKey = null; }
+        }
+    }
+
+    /// <summary>
     /// One-file encryption. A protected file is replaced by "&lt;original name&gt;.flock".
-    /// Unlike folder vaults, file encryption is a one-shot operation: decrypting a container
-    /// restores the original file and removes the container. The payload is authenticated
-    /// before any plaintext is written to the destination.
+    /// Entering the password restores a plaintext copy for temporary use while keeping the
+    /// container and the recovery record. Re-locking encrypts the changed file back into the
+    /// same container. Protection is only removed by the explicit RemoveFileProtection calls.
+    /// The payload is authenticated before any plaintext is written to the destination.
     /// </summary>
     public sealed class FileVaultManager
     {
@@ -125,6 +160,12 @@ namespace FolderLock.Core
         private readonly VaultManager _folders;
         private readonly string _appDir;
         private readonly string _dataDir;
+        private const string FileIndexName = "encrypted-files.xml";
+        private const string UnlockedStateName = "unlocked-files.xml";
+        private readonly Dictionary<string, FileVaultSession> _sessions =
+            new Dictionary<string, FileVaultSession>(StringComparer.OrdinalIgnoreCase);
+        private readonly Dictionary<string, string> _unlockedRecords =
+            new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
 
         public FileVaultManager(VaultManager folders)
         {
@@ -132,6 +173,7 @@ namespace FolderLock.Core
             _folders = folders;
             _appDir = folders.AppDirectory;
             _dataDir = folders.DataDirectory;
+            LoadUnlockedRecords();
         }
 
         public static bool IsContainerPath(string path)
@@ -143,6 +185,244 @@ namespace FolderLock.Core
         public static string ContainerPathFor(string sourcePath)
         {
             return sourcePath + Extension;
+        }
+
+        /// <summary>
+        /// Lists the .flock containers that FolderLock created. This index is only
+        /// for the management UI; encryption and decryption never trust it.
+        /// </summary>
+        public string[] GetEncryptedFilePaths()
+        {
+            List<string> result = new List<string>();
+            try
+            {
+                string index = Path.Combine(_dataDir, FileIndexName);
+                if (!File.Exists(index)) return new string[0];
+                XmlDocument document = new XmlDocument();
+                document.XmlResolver = null;
+                document.Load(index);
+                XmlNodeList nodes = document.SelectNodes("/FolderLock/Files/File");
+                if (nodes != null)
+                {
+                    foreach (XmlNode node in nodes)
+                    {
+                        XmlElement element = node as XmlElement;
+                        if (element == null) continue;
+                        string value = element.GetAttribute("path");
+                        if (String.IsNullOrWhiteSpace(value)) continue;
+                        try { value = FsUtil.Normalize(value); }
+                        catch { continue; }
+                        bool duplicate = false;
+                        foreach (string existing in result)
+                        {
+                            if (String.Equals(existing, value, StringComparison.OrdinalIgnoreCase)) { duplicate = true; break; }
+                        }
+                        if (!duplicate) result.Add(value);
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                AppLog.Error("Reading encrypted file index failed", ex);
+                return new string[0];
+            }
+            return result.ToArray();
+        }
+
+        public void RememberEncryptedFile(string containerPath)
+        {
+            try
+            {
+                if (String.IsNullOrWhiteSpace(containerPath)) return;
+                string norm = FsUtil.Normalize(containerPath);
+                if (!IsContainerPath(norm)) return;
+                List<string> entries = new List<string>(GetEncryptedFilePaths());
+                foreach (string entry in entries)
+                {
+                    if (String.Equals(entry, norm, StringComparison.OrdinalIgnoreCase)) return;
+                }
+                entries.Add(norm);
+                SaveEncryptedFilePaths(entries);
+            }
+            catch (Exception ex)
+            {
+                // The container and its password remain authoritative. A UI index
+                // problem must never make an otherwise successful encryption fail.
+                AppLog.Error("Could not record encrypted file " + containerPath, ex);
+            }
+        }
+
+        public void ForgetEncryptedFile(string containerPath)
+        {
+            try
+            {
+                if (String.IsNullOrWhiteSpace(containerPath)) return;
+                string norm = FsUtil.Normalize(containerPath);
+                List<string> entries = new List<string>(GetEncryptedFilePaths());
+                int removed = entries.RemoveAll(delegate(string entry)
+                {
+                    return String.Equals(entry, norm, StringComparison.OrdinalIgnoreCase);
+                });
+                if (removed > 0) SaveEncryptedFilePaths(entries);
+            }
+            catch (Exception ex)
+            {
+                AppLog.Error("Could not remove encrypted file record " + containerPath, ex);
+            }
+        }
+
+        private void SaveEncryptedFilePaths(List<string> entries)
+        {
+            Directory.CreateDirectory(_dataDir);
+            XmlDocument document = new XmlDocument();
+            XmlElement root = document.CreateElement("FolderLock");
+            document.AppendChild(root);
+            XmlElement files = document.CreateElement("Files");
+            root.AppendChild(files);
+            foreach (string entry in entries)
+            {
+                XmlElement item = document.CreateElement("File");
+                item.SetAttribute("path", entry);
+                files.AppendChild(item);
+            }
+            string index = Path.Combine(_dataDir, FileIndexName);
+            string temp = index + ".tmp";
+            document.Save(temp);
+            File.Copy(temp, index, true);
+            File.Delete(temp);
+        }
+
+        private string UnlockedStatePath
+        {
+            get { return Path.Combine(_dataDir, UnlockedStateName); }
+        }
+
+        private void LoadUnlockedRecords()
+        {
+            _unlockedRecords.Clear();
+            try
+            {
+                string state = UnlockedStatePath;
+                if (!File.Exists(state)) return;
+                XmlDocument document = new XmlDocument();
+                document.XmlResolver = null;
+                document.Load(state);
+                XmlNodeList nodes = document.SelectNodes("/FolderLock/Unlocked/File");
+                if (nodes == null) return;
+                foreach (XmlNode node in nodes)
+                {
+                    XmlElement element = node as XmlElement;
+                    if (element == null) continue;
+                    string container = element.GetAttribute("container");
+                    string plain = element.GetAttribute("plain");
+                    if (String.IsNullOrWhiteSpace(container) || String.IsNullOrWhiteSpace(plain)) continue;
+                    try
+                    {
+                        container = FsUtil.Normalize(container);
+                        plain = FsUtil.Normalize(plain);
+                    }
+                    catch { continue; }
+                    if (IsContainerPath(container)) _unlockedRecords[container] = plain;
+                }
+            }
+            catch (Exception ex)
+            {
+                AppLog.Error("Reading unlocked file state failed", ex);
+                _unlockedRecords.Clear();
+            }
+        }
+
+        private void SaveUnlockedRecords()
+        {
+            try
+            {
+                Directory.CreateDirectory(_dataDir);
+                string state = UnlockedStatePath;
+                if (_unlockedRecords.Count == 0)
+                {
+                    if (File.Exists(state)) File.Delete(state);
+                    return;
+                }
+                XmlDocument document = new XmlDocument();
+                XmlElement root = document.CreateElement("FolderLock");
+                document.AppendChild(root);
+                XmlElement unlocked = document.CreateElement("Unlocked");
+                root.AppendChild(unlocked);
+                foreach (KeyValuePair<string, string> pair in _unlockedRecords)
+                {
+                    XmlElement item = document.CreateElement("File");
+                    item.SetAttribute("container", pair.Key);
+                    item.SetAttribute("plain", pair.Value);
+                    unlocked.AppendChild(item);
+                }
+                string temp = state + ".tmp";
+                document.Save(temp);
+                File.Copy(temp, state, true);
+                File.Delete(temp);
+            }
+            catch (Exception ex)
+            {
+                AppLog.Error("Saving unlocked file state failed", ex);
+            }
+        }
+
+        public bool HasActiveSession(string containerPath)
+        {
+            if (String.IsNullOrWhiteSpace(containerPath)) return false;
+            try { return _sessions.ContainsKey(FsUtil.Normalize(containerPath)); }
+            catch { return false; }
+        }
+
+        public bool HasPendingUnlockRecord(string containerPath)
+        {
+            if (String.IsNullOrWhiteSpace(containerPath)) return false;
+            try
+            {
+                string norm = FsUtil.Normalize(containerPath);
+                string plain;
+                if (!_unlockedRecords.TryGetValue(norm, out plain)) return false;
+                return !_sessions.ContainsKey(norm) && FsUtil.PathExists(norm) && FsUtil.PathExists(plain);
+            }
+            catch { return false; }
+        }
+
+        public string GetPlaintextPath(string containerPath)
+        {
+            if (String.IsNullOrWhiteSpace(containerPath)) return null;
+            try
+            {
+                string norm = FsUtil.Normalize(containerPath);
+                FileVaultSession session;
+                if (_sessions.TryGetValue(norm, out session)) return session.PlaintextPath;
+                string plain;
+                return _unlockedRecords.TryGetValue(norm, out plain) ? plain : null;
+            }
+            catch { return null; }
+        }
+
+        public string[] GetUnlockedFilePaths()
+        {
+            return new List<string>(_sessions.Keys).ToArray();
+        }
+
+        public string[] GetPendingUnlockFilePaths()
+        {
+            List<string> result = new List<string>();
+            foreach (KeyValuePair<string, string> pair in _unlockedRecords)
+            {
+                if (_sessions.ContainsKey(pair.Key)) continue;
+                if (FsUtil.PathExists(pair.Key) && FsUtil.PathExists(pair.Value)) result.Add(pair.Key);
+            }
+            return result.ToArray();
+        }
+
+        public void DisposeSessions()
+        {
+            foreach (FileVaultSession session in _sessions.Values)
+            {
+                try { session.Dispose(); } catch { }
+            }
+            _sessions.Clear();
         }
 
         public string EncryptFile(string sourcePath, string password)
@@ -289,6 +569,7 @@ namespace FolderLock.Core
                     try { FsUtil.ForceDeleteFile(container); containerCreated = false; } catch { }
                     throw new VaultOperationException("原文件未能移除，本次加密已取消，请关闭占用它的程序后重试。");
                 }
+                RememberEncryptedFile(container);
                 return container;
             }
             finally
@@ -324,10 +605,38 @@ namespace FolderLock.Core
             if (Path.GetFileName(container).Equals(Extension, StringComparison.OrdinalIgnoreCase))
                 throw new VaultOperationException("加密容器名称无效。");
 
+            FileVaultSession active;
+            if (_sessions.TryGetValue(container, out active))
+            {
+                if (FsUtil.PathExists(active.PlaintextPath))
+                {
+                    // An already-unlocked file may be requested again (for example by
+                    // double-clicking its .flock container). Still verify the password,
+                    // otherwise a wrong password would be accepted for an active session.
+                    FileVaultHeader checkHeader;
+                    byte[] checkMaster = null, checkMac = null;
+                    try
+                    {
+                        AuthenticateContainer(container, password, out checkHeader, out checkMaster, out checkMac);
+                    }
+                    finally
+                    {
+                        if (checkMaster != null) Array.Clear(checkMaster, 0, checkMaster.Length);
+                        if (checkMac != null) Array.Clear(checkMac, 0, checkMac.Length);
+                    }
+                    return active.PlaintextPath;
+                }
+                _sessions.Remove(container);
+                try { active.Dispose(); } catch { }
+                _unlockedRecords.Remove(container);
+                SaveUnlockedRecords();
+            }
+
             string dir = Path.GetDirectoryName(container);
             if (String.IsNullOrEmpty(dir)) throw new VaultOperationException("加密文件路径无效。");
             string tempFile = Path.Combine(dir, ".flock-decrypt-" + Guid.NewGuid().ToString("N") + ".tmp");
             byte[] derived = null, pwdEnc = null, pwdMac = null, masterKey = null, dataEnc = null, dataMac = null;
+            FileVaultHeader parsedHeader = null;
             bool tempCreated = false;
             bool tempMoved = false;
             string destination = null;
@@ -339,6 +648,7 @@ namespace FolderLock.Core
                         throw new VaultCorruptedException("加密文件不完整或已损坏。");
                     byte[] headerBytes = CryptoBox.ReadExact(fs, FileVaultHeader.Size);
                     FileVaultHeader header = FileVaultHeader.Parse(headerBytes, 0, headerBytes.Length);
+                    parsedHeader = header;
                     if (fs.Length != FileVaultHeader.Size + header.PayloadLength)
                         throw new VaultCorruptedException("加密文件长度异常或文件已损坏。");
 
@@ -428,14 +738,11 @@ namespace FolderLock.Core
 
                 FsUtil.Move(tempFile, destination);
                 tempMoved = true;
-                try
-                {
-                    FsUtil.ForceDeleteFile(container);
-                }
-                catch (Exception ex)
-                {
-                    throw new VaultOperationException("文件已解密并恢复到原位置，但旧的加密容器无法删除：" + container + "。请手动删除它：" + ex.Message, ex);
-                }
+                // Keep the encrypted container and the recovery record. The plaintext
+                // copy is only a temporary working copy that Re-lockFile encrypts again.
+                _sessions[container] = new FileVaultSession(container, destination, parsedHeader, masterKey, pwdMac);
+                _unlockedRecords[container] = destination;
+                SaveUnlockedRecords();
                 return destination;
             }
             finally
@@ -451,6 +758,307 @@ namespace FolderLock.Core
                     try { if (FsUtil.PathExists(tempFile)) FsUtil.ForceDeleteFile(tempFile); } catch { }
                 }
             }
+        }
+
+        /// <summary>
+        /// Encrypts the temporary plaintext copy back into the original .flock container.
+        /// The master key, salt and wrapped-key fields are preserved, so the existing
+        /// recovery ticket for this file keeps working after every re-lock.
+        /// </summary>
+        public void RelockFile(string containerPath)
+        {
+            if (String.IsNullOrWhiteSpace(containerPath))
+                throw new VaultOperationException("加密文件路径为空。");
+            string container = FsUtil.Normalize(containerPath);
+            FileVaultSession session;
+            if (!_sessions.TryGetValue(container, out session))
+                throw new VaultOperationException("这个文件当前没有已解锁的临时副本，无需重新锁定。");
+            RelockSession(session);
+        }
+
+        /// <summary>
+        /// After an unclean exit the container and the temporary plaintext both remain.
+        /// This verifies the original password and locks the current plaintext back into
+        /// the container instead of leaving it exposed.
+        /// </summary>
+        public string RecoverUncleanFile(string containerPath, string password)
+        {
+            if (String.IsNullOrWhiteSpace(containerPath))
+                throw new VaultOperationException("加密文件路径为空。");
+            if (password == null) throw new VaultWrongPasswordException();
+            string container = FsUtil.Normalize(containerPath);
+            string plaintext;
+            if (!_unlockedRecords.TryGetValue(container, out plaintext) || !FsUtil.PathExists(plaintext))
+                throw new VaultOperationException("没有找到这个文件的临时解锁记录，无法恢复。");
+            FileVaultSession active;
+            if (_sessions.TryGetValue(container, out active))
+            {
+                RelockSession(active);
+                return plaintext;
+            }
+            FileVaultHeader header;
+            byte[] masterKey;
+            byte[] pwdMac;
+            AuthenticateContainer(container, password, out header, out masterKey, out pwdMac);
+            FileVaultSession session = null;
+            try
+            {
+                session = new FileVaultSession(container, plaintext, header, masterKey, pwdMac);
+                RelockSession(session);
+                return plaintext;
+            }
+            finally
+            {
+                if (masterKey != null) Array.Clear(masterKey, 0, masterKey.Length);
+                if (pwdMac != null) Array.Clear(pwdMac, 0, pwdMac.Length);
+                if (session != null) session.Dispose();
+            }
+        }
+
+        private void AuthenticateContainer(string container, string password, out FileVaultHeader header,
+            out byte[] masterKey, out byte[] passwordMacKey)
+        {
+            header = null;
+            masterKey = null;
+            passwordMacKey = null;
+            byte[] derived = null, pwdEnc = null;
+            try
+            {
+                using (FileStream fs = new FileStream(FsUtil.Long(container), FileMode.Open, FileAccess.Read, FileShare.Read, 131072))
+                {
+                    if (fs.Length < FileVaultHeader.Size)
+                        throw new VaultCorruptedException("加密文件不完整或已损坏。");
+                    byte[] headerBytes = CryptoBox.ReadExact(fs, FileVaultHeader.Size);
+                    FileVaultHeader parsed = FileVaultHeader.Parse(headerBytes, 0, headerBytes.Length);
+                    if (fs.Length != FileVaultHeader.Size + parsed.PayloadLength)
+                        throw new VaultCorruptedException("加密文件长度异常或文件已损坏。");
+                    derived = CryptoBox.DerivePasswordKeys(password, parsed.Salt, parsed.Iterations);
+                    pwdEnc = new byte[32];
+                    byte[] mac = new byte[32];
+                    Buffer.BlockCopy(derived, 0, pwdEnc, 0, 32);
+                    Buffer.BlockCopy(derived, 32, mac, 0, 32);
+                    byte[] expected = CryptoBox.HmacSha256(mac, parsed.BuildPrefix());
+                    if (!CryptoBox.FixedTimeEquals(expected, parsed.KeyCheck))
+                        throw new VaultWrongPasswordException();
+                    byte[] unwrapped;
+                    try { unwrapped = CryptoBox.AesCbcDecrypt(parsed.WrappedKey, pwdEnc, parsed.WrapIV); }
+                    catch (CryptographicException) { throw new VaultCorruptedException("加密文件密钥数据已损坏。"); }
+                    if (unwrapped == null || unwrapped.Length != CryptoBox.MasterKeySize)
+                        throw new VaultCorruptedException("加密文件密钥长度无效。");
+                    header = parsed;
+                    masterKey = unwrapped;
+                    passwordMacKey = mac;
+                }
+            }
+            finally
+            {
+                if (derived != null) Array.Clear(derived, 0, derived.Length);
+                if (pwdEnc != null) Array.Clear(pwdEnc, 0, pwdEnc.Length);
+            }
+        }
+
+        private void RelockSession(FileVaultSession session)
+        {
+            string container = session.ContainerPath;
+            string plaintext = session.PlaintextPath;
+            if (!FsUtil.PathExists(container))
+                throw new VaultOperationException("加密容器不存在，无法重新锁定：" + container);
+            if (!FsUtil.PathExists(plaintext))
+                throw new VaultOperationException("已解锁的原文件不存在，无法重新锁定：" + plaintext);
+            if (FsUtil.DirectoryExists(plaintext) || FsUtil.IsReparsePoint(plaintext))
+                throw new VaultOperationException("已解锁文件路径异常，无法重新锁定。");
+            EnsureOutsideFolderLock(plaintext);
+            FileAttributes attrs = (FileAttributes)FsUtil.GetAttributesRaw(plaintext);
+            if ((attrs & FileAttributes.System) != 0 || (attrs & FileAttributes.ReadOnly) != 0)
+                throw new VaultOperationException("已解锁文件被设为系统或只读属性，请先取消只读属性再重新锁定。");
+
+            string dir = Path.GetDirectoryName(container);
+            if (String.IsNullOrEmpty(dir)) throw new VaultOperationException("加密文件路径无效。");
+            string tempFile = Path.Combine(dir, ".flock-relock-" + Guid.NewGuid().ToString("N") + ".tmp");
+            byte[] dataEnc = null, dataMac = null;
+            try
+            {
+                long sourceLength;
+                long writeTicks;
+                byte[] metadata;
+                using (FileStream source = new FileStream(FsUtil.Long(plaintext), FileMode.Open, FileAccess.Read, FileShare.Read, 131072))
+                {
+                    sourceLength = source.Length;
+                    writeTicks = File.GetLastWriteTimeUtc(FsUtil.Long(plaintext)).ToFileTimeUtc();
+                    metadata = BuildMetadata(Path.GetFileName(plaintext), sourceLength, writeTicks);
+                    CryptoBox.DeriveDataKeys(session.MasterKey, out dataEnc, out dataMac);
+                    long plainLength = 8L + metadata.Length + sourceLength;
+                    long cipherLength = ((plainLength / 16L) + 1L) * 16L;
+                    long payloadLength = 16L + cipherLength + 32L;
+
+                    FileVaultHeader header = new FileVaultHeader();
+                    header.Version = session.Header.Version;
+                    header.Iterations = session.Header.Iterations;
+                    header.Salt = (byte[])session.Header.Salt.Clone();
+                    header.WrapIV = (byte[])session.Header.WrapIV.Clone();
+                    header.WrappedKey = (byte[])session.Header.WrappedKey.Clone();
+                    header.PayloadLength = payloadLength;
+                    header.KeyCheck = CryptoBox.HmacSha256(session.PasswordMacKey, header.BuildPrefix());
+                    byte[] headerBytes = header.BuildBytes();
+                    byte[] iv = CryptoBox.RandomBytes(16);
+                    using (FileStream fs = new FileStream(FsUtil.Long(tempFile), FileMode.CreateNew, FileAccess.ReadWrite, FileShare.None, 131072))
+                    {
+                        fs.Write(headerBytes, 0, headerBytes.Length);
+                        fs.Write(iv, 0, iv.Length);
+                        using (HMACSHA256 hmac = new HMACSHA256(dataMac))
+                        {
+                            hmac.TransformBlock(iv, 0, iv.Length, null, 0);
+                            using (HmacWriteStream macStream = new HmacWriteStream(fs, hmac))
+                            using (AesCryptoServiceProvider aes = new AesCryptoServiceProvider())
+                            {
+                                aes.KeySize = 256;
+                                aes.Mode = CipherMode.CBC;
+                                aes.Padding = PaddingMode.PKCS7;
+                                aes.Key = dataEnc;
+                                aes.IV = iv;
+                                using (CryptoStream cs = new CryptoStream(macStream, aes.CreateEncryptor(), CryptoStreamMode.Write))
+                                {
+                                    byte[] lenBytes = BitConverter.GetBytes((long)metadata.Length);
+                                    cs.Write(lenBytes, 0, 8);
+                                    cs.Write(metadata, 0, metadata.Length);
+                                    byte[] buffer = new byte[131072];
+                                    long remaining = sourceLength;
+                                    while (remaining > 0)
+                                    {
+                                        int want = (int)Math.Min(buffer.Length, remaining);
+                                        int n = source.Read(buffer, 0, want);
+                                        if (n <= 0)
+                                            throw new VaultOperationException("已解锁文件在重新锁定过程中变小或被删除；请关闭占用它的程序后重试。");
+                                        cs.Write(buffer, 0, n);
+                                        remaining -= n;
+                                    }
+                                    cs.FlushFinalBlock();
+                                }
+                            }
+                            hmac.TransformFinalBlock(new byte[0], 0, 0);
+                            byte[] tag = hmac.Hash;
+                            fs.Write(tag, 0, tag.Length);
+                            fs.Flush(true);
+                        }
+                    }
+                    if (new FileInfo(FsUtil.Long(tempFile)).Length != FileVaultHeader.Size + payloadLength)
+                        throw new VaultOperationException("重新锁定后的文件大小异常，已中止。");
+                }
+
+                if (!FsUtil.PathExists(plaintext) ||
+                    new FileInfo(FsUtil.Long(plaintext)).Length != sourceLength ||
+                    File.GetLastWriteTimeUtc(FsUtil.Long(plaintext)).ToFileTimeUtc() != writeTicks)
+                    throw new VaultOperationException("重新锁定期间文件发生了变化，请关闭正在写入它的程序后重试。");
+
+                string backup = container + ".flock-bak-" + Guid.NewGuid().ToString("N");
+                FsUtil.Move(container, backup);
+                bool newMoved = false;
+                try
+                {
+                    FsUtil.Move(tempFile, container);
+                    newMoved = true;
+                    try { FsUtil.ForceDeleteFile(plaintext); }
+                    catch (Exception ex)
+                    {
+                        throw new VaultOperationException("新的加密容器已生成，但无法移除已解锁的明文文件，请关闭占用它的程序后重试：" + ex.Message, ex);
+                    }
+                    if (FsUtil.PathExists(plaintext))
+                        throw new VaultOperationException("已解锁的明文文件未能移除，重新锁定已取消，请关闭占用它的程序后重试。");
+                    _sessions.Remove(container);
+                    try { session.Dispose(); } catch { }
+                    _unlockedRecords.Remove(container);
+                    SaveUnlockedRecords();
+                    RememberEncryptedFile(container);
+                    try { FsUtil.ForceDeleteFile(backup); } catch (Exception ex) { AppLog.Error("Could not remove old file container backup " + backup, ex); }
+                }
+                catch
+                {
+                    if (newMoved)
+                    {
+                        try { FsUtil.ForceDeleteFile(container); } catch { }
+                    }
+                    try { FsUtil.Move(backup, container); } catch (Exception ex) { AppLog.Error("Could not restore file container after failed relock " + container, ex); }
+                    throw;
+                }
+            }
+            finally
+            {
+                if (dataEnc != null) Array.Clear(dataEnc, 0, dataEnc.Length);
+                if (dataMac != null) Array.Clear(dataMac, 0, dataMac.Length);
+                try { if (FsUtil.PathExists(tempFile)) FsUtil.ForceDeleteFile(tempFile); } catch { }
+            }
+        }
+
+        public string RemoveUnlockedFileProtection(string containerPath)
+        {
+            if (String.IsNullOrWhiteSpace(containerPath))
+                throw new VaultOperationException("加密文件路径为空。");
+            string container = FsUtil.Normalize(containerPath);
+            FileVaultSession session;
+            if (!_sessions.TryGetValue(container, out session))
+                throw new VaultOperationException("这个文件当前没有已解锁的临时副本，无法移除保护。");
+            string plaintext = session.PlaintextPath;
+            if (!FsUtil.PathExists(plaintext))
+                throw new VaultOperationException("已解锁的原文件不存在，无法移除保护：" + plaintext);
+            try
+            {
+                if (FsUtil.PathExists(container)) FsUtil.ForceDeleteFile(container);
+            }
+            catch (Exception ex)
+            {
+                throw new VaultOperationException("无法删除加密容器，尚未移除保护：" + ex.Message, ex);
+            }
+            _sessions.Remove(container);
+            try { session.Dispose(); } catch { }
+            _unlockedRecords.Remove(container);
+            SaveUnlockedRecords();
+            ForgetEncryptedFile(container);
+            return plaintext;
+        }
+
+        public string RemoveFileProtection(string containerPath, string password)
+        {
+            if (String.IsNullOrWhiteSpace(containerPath))
+                throw new VaultOperationException("加密文件路径为空。");
+            string container = FsUtil.Normalize(containerPath);
+            FileVaultSession active;
+            if (_sessions.TryGetValue(container, out active))
+            {
+                // Removing protection is destructive, so even an already-unlocked
+                // session must re-confirm the password that the dialog collected.
+                FileVaultHeader checkHeader;
+                byte[] checkMaster = null, checkMac = null;
+                try
+                {
+                    AuthenticateContainer(container, password, out checkHeader, out checkMaster, out checkMac);
+                }
+                finally
+                {
+                    if (checkMaster != null) Array.Clear(checkMaster, 0, checkMaster.Length);
+                    if (checkMac != null) Array.Clear(checkMac, 0, checkMac.Length);
+                }
+                return RemoveUnlockedFileProtection(container);
+            }
+            string destination = UnlockFile(container, password);
+            try
+            {
+                FsUtil.ForceDeleteFile(container);
+            }
+            catch (Exception ex)
+            {
+                throw new VaultOperationException("文件已解密并恢复到原位置，但加密容器无法删除，尚未移除保护：" +
+                    container + "。请关闭占用它的程序后重试：" + ex.Message, ex);
+            }
+            FileVaultSession session;
+            if (_sessions.TryGetValue(container, out session))
+            {
+                _sessions.Remove(container);
+                try { session.Dispose(); } catch { }
+            }
+            _unlockedRecords.Remove(container);
+            SaveUnlockedRecords();
+            ForgetEncryptedFile(container);
+            return destination;
         }
 
         private void EnsureOutsideFolderLock(string norm)

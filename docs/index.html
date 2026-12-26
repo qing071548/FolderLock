@@ -29,6 +29,7 @@
   <link rel="stylesheet" href="assets/css/style.css">
   <link rel="stylesheet" href="assets/css/luminous.css">
   <link rel="stylesheet" href="assets/css/film.css">
+  <link rel="stylesheet" href="assets/css/obsidian.css">
   <script>document.documentElement.classList.add('js');</script>
   <script type="application/ld+json">
   {
@@ -40,7 +41,7 @@
     "operatingSystem": "Windows 10, Windows 11",
     "softwareVersion": "1.0.0.0",
     "inLanguage": "zh-CN",
-    "fileSize": "300KB",
+    "fileSize": "346KB",
     "description": "给 Windows 文件夹和单个文件设置密码保护的本地工具：右键加密、AES-256、离开自动锁定、后台守护。"
   }
   </script>
@@ -152,7 +153,7 @@
             <svg class="icon" aria-hidden="true"><use href="#i-arrow"></use></svg>
           </a>
           <h1 id="heroTitle">给文件夹，<br>一把只有<span class="text-gradient">你知道</span>的<span class="keep-together">钥匙。</span></h1>
-          <p class="hero-lead">FolderLock 为 Windows 上的重要资料加上真正的密码保护：文件夹整包加密，单个文件也能单独上锁，资源管理器右键即可开始。AES-256 加密，不依赖也不修改系统权限。</p>
+          <p class="hero-lead">FolderLock 为 Windows 上的重要资料加上真正的密码保护：文件夹整包加密，单个文件也能单独上锁，资源管理器右键即可开始。文件夹离开窗口、单个文件用完关闭后都会自动重新上锁；AES-256 加密，不依赖也不修改系统权限。</p>
           <div class="hero-actions">
             <a class="btn btn-primary btn-large" href="downloads/FolderLock-v1.0.0-win-x64.zip" download>
               <svg class="icon" aria-hidden="true"><use href="#i-download"></use></svg>
@@ -166,7 +167,7 @@
           <ul class="hero-meta" aria-label="版本与系统信息">
             <li>Windows 10 / 11 x64</li>
             <li>v1.0.0</li>
-<li>约 315 KB · 本地运行</li>
+<li>约 440 KB · 本地运行</li>
           </ul>
         </div>
 
@@ -174,7 +175,7 @@
           <span class="hero-halo" aria-hidden="true"></span>
           <span class="hero-ring" aria-hidden="true"></span>
           <div class="app-frame" data-tilt>
-            <img src="assets/img/app-locked.png" alt="FolderLock v1.0.0 主界面：极光渐变页头、白色文件夹卡片、已加密状态与“解锁并打开”按钮，顶部有“访问官网”“加密文件”“保护文件夹”入口。" width="802" height="908" fetchpriority="high">
+            <img src="assets/img/app-locked.png" alt="FolderLock v1.0.0 主界面：黑银金页头、深色加密文件卡片、已加密状态与“解密并打开”按钮，顶部有“找回密码”“访问官网”“加密文件”“保护文件夹”入口。" width="1124" height="1270" fetchpriority="high">
           </div>
           <img class="hero-mark" src="assets/img/brandmark.png" alt="" width="96" height="96" aria-hidden="true">
           <div class="float-card float-card--a">
@@ -200,7 +201,7 @@
           </div>
           <div class="stat">
             <dt>自动重新锁定</dt>
-            <dd>约 2 秒 <small>离开资源管理器窗口之后</small></dd>
+            <dd>约 2 秒 <small>文件夹离窗 / 单文件用完关闭后</small></dd>
           </div>
           <div class="stat">
             <dt>写入磁盘的密码</dt>
@@ -338,7 +339,7 @@
                 <span class="tag-pill">RIGHT-CLICK · SINGLE FILE</span>
               </div>
               <h3>一个文件，也能单独上锁。<br>右键，它就在那里。</h3>
-              <p>不想搬动整个文件夹？点击“＋ 加密文件”，或在资源管理器直接右键任意文件，它会被替换为同目录下不可读的 <code>.flock</code> 容器。文件夹右键同样有加密入口——只要 FolderLock 还在，菜单项就可用（Windows 11 可在“显示更多选项”中找到）。双击容器、输入密码，原文件就会恢复并自动打开。</p>
+              <p>不想搬动整个文件夹？点击“＋ 加密文件”，或在资源管理器直接右键任意文件，它会被替换为同目录下不可读的 <code>.flock</code> 容器。文件夹右键同样有加密入口——只要 FolderLock 还在，菜单项就可用（Windows 11 可在“显示更多选项”中找到）。<strong>右键加密文件或文件夹时只会弹出密码输入框，不会先打开主界面。</strong>主界面会把所有已加密的文件夹和 <code>.flock</code> 文件都列出来。加密后的 <code>.flock</code> 文件，右键菜单显示“用FolderLock解密此文件(夹)”；双击容器、输入密码，原文件会临时恢复并自动打开，<strong>使用它的程序关闭、释放占用后会自动重新加密回 <code>.flock</code></strong>，不会因为输入过一次密码就取消保护。</p>
             </div>
             <div class="file-feature-demo" aria-hidden="true">
               <div class="demo-file">
@@ -364,7 +365,7 @@
             </div>
             <div class="feature-number">≈2s</div>
             <h3>离开，就自动上锁</h3>
-            <p>关闭资源管理器窗口或前往别的目录，约 2 秒后内容重新加密；也可以随时点击卡片上的“立即锁定”。</p>
+            <p>文件夹在关闭资源管理器窗口或前往别的目录约 2 秒后重新加密。单个文件会等使用它的程序关闭、保存完成并释放占用后，约 1–2 秒自动重新加密，即使资源管理器仍开着；从未被程序打开时，离开窗口后就上锁。也可随时点击“立即锁定”。</p>
           </article>
 
           <article class="feature-card feature-card--sm reveal" style="--delay: 80ms">
@@ -382,7 +383,7 @@
             </div>
             <div class="feature-number feature-number--text">2 种恢复</div>
             <h3>意外中断，也能稳稳恢复</h3>
-            <p>解锁时若进程崩溃或被强制结束，下次启动会用“恢复文件夹”要求原密码：保留刚做的修改，或回到上次加密的快照。</p>
+            <p>解锁时若进程崩溃或被强制结束，下次启动会用“恢复文件夹”或“恢复文件保护”要求原密码：文件夹可保留刚做的修改或回到上次加密的快照，单个文件则把当前内容重新加密回 <code>.flock</code>。</p>
           </article>
         </div>
       </div>
@@ -394,7 +395,7 @@
         <div class="gallery-copy reveal">
           <span class="eyebrow"><span>02</span> A CLOSER LOOK</span>
           <h2 id="galleryTitle">熟悉的 Windows，<br><span class="dim">更有安全感的样子。</span></h2>
-          <p>v1.0.0 基础版采用 Aurora 极光外观，主界面右上角提供“访问官网 ↗”入口。把加密、解锁、恢复这些严肃的事，装进更柔和、更清晰的界面里。下面是程序里的真实画面。</p>
+          <p>v1.0.0 基础版采用 黑银金「黑曜石」外观，主界面右上角提供“访问官网 ↗”入口。把加密、解锁、恢复这些严肃的事，装进更柔和、更清晰的界面里。下面是程序里的真实画面。</p>
 
           <div class="tab-list" role="tablist" aria-label="查看 FolderLock 实际界面" aria-orientation="vertical">
             <button class="tab-btn" id="tab-locked" type="button" role="tab" aria-selected="true" aria-controls="panel-locked" data-tab="locked">
@@ -423,19 +424,19 @@
         <div class="gallery-stage reveal" style="--delay: 120ms">
           <div class="shot-panel" id="panel-locked" role="tabpanel" aria-labelledby="tab-locked" data-panel="locked">
             <button class="shot-button" type="button" data-shot="locked" aria-label="放大查看已锁定主界面截图">
-              <img src="assets/img/app-locked.png" alt="FolderLock v1.0.0 已锁定主界面：页头显示 FolderLock，顶部有“访问官网”“加密文件”“保护文件夹”入口，下方是已加密的文件夹卡片和“解锁并打开”按钮。" width="802" height="908">
+              <img src="assets/img/app-locked.png" alt="FolderLock v1.0.0 已锁定主界面：页头显示 FolderLock，顶部有“找回密码”“访问官网”“加密文件”“保护文件夹”入口，下方是已加密的文件卡片和“解密并打开”按钮。" width="1124" height="1270">
             </button>
             <p class="shot-caption"><span class="caption-dot"></span>已锁定 · 文件内容只以密文形式存在</p>
           </div>
           <div class="shot-panel" id="panel-unlock" role="tabpanel" aria-labelledby="tab-unlock" data-panel="unlock" hidden>
             <button class="shot-button" type="button" data-shot="unlock" aria-label="放大查看解锁密码弹窗截图">
-              <img src="assets/img/app-unlock.png" alt="FolderLock v1.0.0 解锁弹窗：圆角路径条显示受保护文件夹，下方是密码输入框、显示密码选项和“解锁并打开”按钮。" width="502" height="461" loading="lazy">
+              <img src="assets/img/app-unlock.png" alt="FolderLock v1.0.0 解锁文件夹弹窗：圆角路径条显示受保护文件夹，下方是密码输入框和“找回密码”“移除保护”“取消”“解锁并打开”按钮。" width="600" height="537" loading="lazy">
             </button>
             <p class="shot-caption"><span class="caption-dot"></span>解锁验证 · 每次进入都要过这一关</p>
           </div>
           <div class="shot-panel" id="panel-empty" role="tabpanel" aria-labelledby="tab-empty" data-panel="empty" hidden>
             <button class="shot-button" type="button" data-shot="empty" aria-label="放大查看全新空状态界面截图">
-              <img src="assets/img/app-empty.png" alt="FolderLock v1.0.0 空状态界面：极光页头、品牌图标、“访问官网”“加密文件”和“保护文件夹”入口，以及选择文件夹按钮。" width="802" height="908" loading="lazy">
+              <img src="assets/img/app-empty.png" alt="FolderLock v1.0.0 空状态界面：黑银金页头、品牌图标、“访问官网”“加密文件”和“保护文件夹”入口，以及选择文件夹按钮。" width="1124" height="1270" loading="lazy">
             </button>
             <p class="shot-caption"><span class="caption-dot"></span>全新空状态 · 从选择文件夹开始</p>
           </div>
@@ -466,7 +467,7 @@
             <div class="step-no">STEP 02</div>
             <span class="step-icon"><svg class="icon" aria-hidden="true"><use href="#i-folder-lock"></use></svg></span>
             <h3>选择目标，设置密码</h3>
-            <p>点击“＋ 保护文件夹”或“＋ 加密文件”，也可以直接在资源管理器右键文件或文件夹。设置至少 6 位密码，内容会被加密为隐藏的 <code>.flockvault</code> 文件夹容器或同目录的 <code>.flock</code> 单文件容器。担心忘记密码，可勾选“保存手机找回凭证（可选）”：用手机浏览器扫码后，页面会显示 26 位找回密码，可点“保存到手机”下载文本文件、截屏或加入浏览器收藏/书签。</p>
+            <p>点击“＋ 保护文件夹”或“＋ 加密文件”，也可以直接在资源管理器右键文件或文件夹。设置至少 6 位密码，内容会被加密为隐藏的 <code>.flockvault</code> 文件夹容器或同目录的 <code>.flock</code> 单文件容器。担心忘记密码，可勾选“保存手机找回凭证（可选）”：用手机浏览器扫描二维码会打开广域网 HTTPS 找回页面（手机能上网即可，无需与电脑连接同一 Wi‑Fi），页面显示 26 位找回密码，可点“保存到手机”下载文本文件、截屏或加入浏览器收藏/书签。</p>
           </article>
           <article class="step reveal" style="--delay: 180ms">
             <div class="step-no">STEP 03</div>
@@ -494,7 +495,7 @@
             <ul class="security-checks" aria-label="安全要点">
               <li><svg class="icon" aria-hidden="true"><use href="#i-check"></use></svg>每次保护——文件夹或单个文件——都生成独立的随机主密钥</li>
               <li><svg class="icon" aria-hidden="true"><use href="#i-check"></use></svg>密码错误或容器被篡改，在写出明文前拒绝</li>
-              <li><svg class="icon" aria-hidden="true"><use href="#i-check"></use></svg>42 项核心回归 + 39 项文件保险箱 + 40 项找回密码测试通过，v1.0.0 实机验证</li>
+              <li><svg class="icon" aria-hidden="true"><use href="#i-check"></use></svg>42 项核心回归 + 39 项文件保险箱 + 40 项找回密码 + 30 项单文件重锁测试通过，v1.0.0 实机验证</li>
             </ul>
           </div>
 
@@ -572,15 +573,15 @@
           </details>
           <details class="faq-item">
             <summary><span>忘记密码还能找回吗？</span><span class="faq-plus" aria-hidden="true"></span></summary>
-            <div class="faq-answer"><p><strong>设置密码时保存了手机找回凭证就可以。</strong>在设置文件夹或单个文件密码时勾选“保存手机找回凭证（可选）”，加密完成后会弹出二维码；用手机浏览器扫码（或点“打开凭证页面”）即可查看 26 位找回密码，可点“保存到手机”下载文本文件、截屏或加入浏览器收藏/书签。忘记密码时，在主界面或密码输入框点击“找回密码”，选择目标并输入找回密码，就能重设新密码；旧找回密码和旧密码随即失效。若当时没有保存凭证，密码不会写入磁盘、注册表或日志，也就无法找回，请为重要数据保留备份。</p></div>
+             <div class="faq-answer"><p><strong>设置密码时保存了手机找回凭证就可以。</strong>在设置文件夹或单个文件密码时勾选“保存手机找回凭证（可选）”，加密完成后会弹出二维码；用手机浏览器扫码（或点“打开凭证页面”）即可查看 26 位找回密码。页面托管在广域网公共 HTTPS 地址（托管在 GitHub Pages 公共 HTTPS 页面，不会显示为源代码），手机能上网即可，不需要与电脑连接同一个 Wi‑Fi，也不需要电脑保持开机。请立即点“保存到手机”下载文本文件、截屏、加入浏览器收藏/书签，或直接点“复制找回密码”。忘记密码时，在主界面或密码输入框点击“找回密码”，选择目标并输入找回密码，就能重设新密码；旧找回密码和旧密码随即失效。如果所在网络打不开页面，在弹窗关闭前复制找回密码或截屏保存仍可完成找回。若没有保存凭证，密码不会写入磁盘、注册表或日志，也就无法找回，请为重要数据保留备份。</p></div>
           </details>
           <details class="faq-item">
             <summary><span>怎么用右键菜单加密？菜单不见了怎么办？</span><span class="faq-plus" aria-hidden="true"></span></summary>
-            <div class="faq-answer"><p>FolderLock v1.0.0 运行时会自动为当前 Windows 用户登记菜单，无需管理员权限：文件右键是“用 FolderLock 加密此文件”，文件夹右键是“用 FolderLock 加密此文件夹”，文件夹空白处还有“用 FolderLock 加密当前文件夹”。Windows 11 若只显示新版菜单，请点击“显示更多选项”。如果移动了程序目录或误删了菜单，运行 <code>install-shell.bat</code> 即可重新登记；<code>uninstall-shell.bat</code> 会移除菜单与 <code>.flock</code> 关联并记住取消选择。直接删除程序目录不会自动清理这些注册表项。</p></div>
+            <div class="faq-answer"><p>FolderLock v1.0.0 运行时会自动为当前 Windows 用户登记菜单，无需管理员权限：文件右键是“用 FolderLock 加密此文件”，文件夹右键是“用 FolderLock 加密此文件夹”，文件夹空白处还有“用 FolderLock 加密当前文件夹”。加密后的 <code>.flock</code> 文件右键解密项显示为“用FolderLock解密此文件(夹)”，加密项不会再重复出现；右键加密文件或文件夹时只弹密码输入框，不打开主界面。Windows 11 若只显示新版菜单，请点击“显示更多选项”。如果移动了程序目录或误删了菜单，运行 <code>install-shell.bat</code> 即可重新登记；<code>uninstall-shell.bat</code> 会移除菜单与 <code>.flock</code> 关联并记住取消选择。直接删除程序目录不会自动清理这些注册表项。</p></div>
           </details>
           <details class="faq-item">
             <summary><span>单个文件加密后怎么恢复？</span><span class="faq-plus" aria-hidden="true"></span></summary>
-            <div class="faq-answer"><p>加密后的文件会变成同目录下不可读的 <code>文件名.flock</code> 容器，原文件在容器写完并校验后才会被移除。双击 <code>.flock</code>（或右键选择“用 FolderLock 解密并打开”），输入正确密码即可把原文件恢复回同目录并用默认程序打开，容器随后删除。若同目录已存在同名文件，恢复会中止并保留容器，不会覆盖。密码错误或容器被篡改时不会写出任何明文；若设置密码时保存了手机找回凭证，可在解锁密码框点“找回密码”重设密码；否则无法恢复。</p></div>
+          <div class="faq-answer"><p>加密后的文件会变成同目录下不可读的 <code>文件名.flock</code> 容器，原文件在容器写完并校验后才会被移除。双击 <code>.flock</code>（或右键选择“用FolderLock解密此文件(夹)”），输入正确密码即可把原文件<strong>临时</strong>恢复回同目录并用默认程序打开；<strong><code>.flock</code> 容器仍保留，保护不会消失</strong>。主界面会显示所有已加密的文件夹和 <code>.flock</code> 文件卡片，已解锁的文件会标为“已解锁 · 用完请立即锁定”。程序还会监视打开该文件的程序：<strong>程序仍在运行或文件仍被占用时不会上锁；程序退出、保存完成且不再被占用后，自动重新加密为 <code>.flock</code> 并移除明文</strong>（即使资源管理器窗口仍开着）。如果文件打开后从未被程序使用，离开资源管理器窗口后也会自动重新锁定。可点击“立即锁定”。只有主界面卡片或“解锁文件”窗口里的“移除保护”（输入当前密码并确认）才会永久解除保护并删除容器。若同目录已存在同名文件，恢复会中止并保留容器，不会覆盖。密码错误或容器被篡改时不会写出任何明文；若设置密码时保存了手机找回凭证，可在解锁密码框点“找回密码”重设密码；否则无法恢复。</p></div>
           </details>
           <details class="faq-item">
             <summary><span>关闭程序或重启电脑后，保护还在吗？</span><span class="faq-plus" aria-hidden="true"></span></summary>
@@ -588,7 +589,7 @@
           </details>
           <details class="faq-item">
             <summary><span>解锁后文件是明文吗？</span><span class="faq-plus" aria-hidden="true"></span></summary>
-            <div class="faq-answer"><p>是的。为了让 Word、记事本、图片查看器等普通程序能正常打开并编辑，验证成功后会先把原文件解密回原目录，并自动打开资源管理器。此时同一 Windows 账户下的其他程序也能读取这些文件；离开后会自动重新锁定，也可以随时点击“立即锁定”。</p></div>
+            <div class="faq-answer"><p>是的。为了让 Word、记事本、图片查看器等普通程序能正常打开并编辑，文件夹或单个文件验证成功后会临时把原文件解密回原目录（单个文件还会尝试用默认程序打开）。此时同一 Windows 账户下的其他程序也能读取这些文件。文件夹离开对应的资源管理器窗口后约 2 秒会自动重新锁定。单个文件则会监视打开它的程序：程序仍在运行或文件被占用时保持解锁；保存完成并关闭程序、释放文件后约 1–2 秒自动重新上锁（即使资源管理器窗口仍开着）。若文件打开后从未被程序使用，离开资源管理器窗口后也会自动锁定；也可随时点击“立即锁定”。若程序异常退出，下次启动会要求输入原密码重新加密；请勿在临时解锁期间强制结束程序或断电。</p></div>
           </details>
           <details class="faq-item">
             <summary><span>首次运行为什么可能出现 SmartScreen 提示？</span><span class="faq-plus" aria-hidden="true"></span></summary>
@@ -596,7 +597,7 @@
           </details>
           <details class="faq-item">
             <summary><span>支持哪些系统？是否需要联网？</span><span class="faq-plus" aria-hidden="true"></span></summary>
-            <div class="faq-answer"><p>支持 Windows 10 / 11 x64，需要 .NET Framework 4.8（Windows 10 / 11 通常已自带）。界面为简体中文；核心加密、解锁、自动锁定和后台守护全部在本地运行、不联网。只有用手机浏览器扫码打开官网恢复页时需要联网；找回密码放在二维码链接里，页面不会上传文件、密码或找回密码。</p></div>
+            <div class="faq-answer"><p>支持 Windows 10 / 11 x64，需要 .NET Framework 4.8（Windows 10 / 11 通常已自带）。界面为简体中文；核心加密、解锁、自动锁定和后台守护全部在本地运行、不联网。手机找回页面是公开的 HTTPS 静态页（托管在 GitHub Pages 公共 HTTPS 页面，不会显示为源代码），手机需要能访问该公网地址；找回码只放在二维码 URL 的 # 片段中，在浏览器本地读取，不会上传文件、密码或找回密码。</p></div>
           </details>
         </div>
       </div>
@@ -625,7 +626,7 @@
             <ul class="download-meta" aria-label="下载信息">
               <li>Windows 10 / 11 x64</li>
               <li>v1.0.0</li>
-<li>完整包约 315 KB</li>
+<li>完整包约 354 KB</li>
               <li>无需联网</li>
             </ul>
           </div>
@@ -642,14 +643,14 @@
             <div class="hash-head">
               <div class="hash-title">
                 <span class="hash-icon"><svg class="icon" aria-hidden="true"><use href="#i-folder-lock"></use></svg></span>
-<div><strong>桌面程序完整包</strong><span>FolderLock-v1.0.0-win-x64.zip · 约 315 KB</span></div>
+<div><strong>桌面程序完整包</strong><span>FolderLock-v1.0.0-win-x64.zip · 约 354 KB</span></div>
               </div>
-<button class="copy-btn" type="button" data-copy="83BAB5D53591EAA814A89652AB1ACC02F744459723E4BA10253A1E82C6018FB3">
+<button class="copy-btn" type="button" data-copy="883388D2B5C09264121AF89FE9BB68507496130615D0BDD7A6D68B63CB0EA70A">
                 <svg class="icon" aria-hidden="true"><use href="#i-copy"></use></svg>
                 <span>复制 SHA-256</span>
               </button>
             </div>
-<code class="hash-value">83BAB5D53591EAA814A89652AB1ACC02F744459723E4BA10253A1E82C6018FB3</code>
+<code class="hash-value">883388D2B5C09264121AF89FE9BB68507496130615D0BDD7A6D68B63CB0EA70A</code>
             <p class="hash-foot">包含 <code>FolderLock.exe</code>、配置、README 与四个脚本。也可<a href="downloads/FolderLock.exe" download>单独下载 exe</a>。</p>
           </article>
 
@@ -657,14 +658,14 @@
             <div class="hash-head">
               <div class="hash-title">
                 <span class="hash-icon hash-icon--alt"><svg class="icon" aria-hidden="true"><use href="#i-doc"></use></svg></span>
-                <div><strong>完整源码包</strong><span>FolderLock-v1.0.0-source.zip · 约 235 KB</span></div>
+                <div><strong>完整源码包</strong><span>FolderLock-v1.0.0-source.zip · 约 263 KB</span></div>
               </div>
-<button class="copy-btn" type="button" data-copy="38B9C5C6BBE867A37341CE420601153027DC4456BAC2EDBC308CF30668CBE75E">
+<button class="copy-btn" type="button" data-copy="47A64778A5C90DDE950C4CF2800D048571DCCF5F794A2CD29E6C3A3C62664DCD">
                 <svg class="icon" aria-hidden="true"><use href="#i-copy"></use></svg>
                 <span>复制 SHA-256</span>
               </button>
             </div>
-<code class="hash-value">38B9C5C6BBE867A37341CE420601153027DC4456BAC2EDBC308CF30668CBE75E</code>
+<code class="hash-value">47A64778A5C90DDE950C4CF2800D048571DCCF5F794A2CD29E6C3A3C62664DCD</code>
             <p class="hash-foot">包含 C# 源码、图标资源、构建脚本与说明文档。只需 Windows 自带的 .NET Framework 4.x 编译器即可重新构建。</p>
           </article>
         </div>
@@ -685,7 +686,7 @@
           <span class="brand-text">FolderLock<span class="brand-cn">文件夹与文件密码锁</span></span>
         </a>
         <p>为 Windows 文件夹和文件准备的本地密码保护。<br>不联网，不收集，不上传。</p>
-        <span class="footer-version"><i></i>Aurora Edition · v1.0.0</span>
+        <span class="footer-version"><i></i>Obsidian Edition · v1.0.0</span>
       </div>
       <nav class="footer-col" aria-label="产品导航">
         <h2>产品</h2>
@@ -705,7 +706,7 @@
       </nav>
       <div class="footer-col footer-facts">
         <h2>这一版</h2>
-        <p>v1.0.0 · 基础版<br>Aurora 极光外观<br>Windows 10 / 11 x64</p>
+        <p>v1.0.0 · 基础版<br>黑银金「黑曜石」外观<br>Windows 10 / 11 x64</p>
         <div class="footer-badges"><span>AES-256</span><span>本地运行</span></div>
       </div>
     </div>
@@ -721,7 +722,7 @@
       <button class="lightbox-close" id="lightboxClose" type="button" aria-label="关闭大图">
         <svg class="icon" aria-hidden="true"><use href="#i-close"></use></svg>
       </button>
-      <img id="lightboxImage" src="assets/img/app-locked.png" alt="" width="802" height="908">
+      <img id="lightboxImage" src="assets/img/app-locked.png" alt="" width="1124" height="1270">
       <p id="lightboxCaption"></p>
     </div>
   </dialog>

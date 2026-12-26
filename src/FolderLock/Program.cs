@@ -51,7 +51,7 @@ namespace FolderLock
             }
 
             ShellCommand shellCommand = ShellCommand.TryParse(args);
-            bool startHidden = mode == "--background";
+            bool startHidden = mode == "--background" || shellCommand != null;
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
             Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException);

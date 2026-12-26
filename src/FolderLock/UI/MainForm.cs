@@ -31,8 +31,7 @@ namespace FolderLock.UI
         private readonly FlatButton _addFileButton;
         private readonly FlatButton _websiteButton;
         private readonly FlatButton _recoveryButton;
-        private readonly Label _footer;
-        private readonly Label _footer2;
+        private readonly System.Windows.Forms.Timer _shellTimer;
         private readonly ToolTip _toolTip = new ToolTip();
         private readonly Icon _appIcon;
         private readonly Icon _trayIcon;
@@ -48,6 +47,23 @@ namespace FolderLock.UI
         private bool _startHidden;
         private bool _backgroundMode;
         private bool _shellCommandBusy;
+        private readonly Dictionary<string, FileAutoLockWatch> _fileAutoLocks =
+            new Dictionary<string, FileAutoLockWatch>(StringComparer.OrdinalIgnoreCase);
+
+        private sealed class FileAutoLockWatch
+        {
+            public string ContainerPath;
+            public string PlaintextPath;
+            public readonly List<Process> Processes = new List<Process>();
+            public DateTime StartedUtc;
+            public DateTime LastBusyUtc;
+            public DateTime NextAttemptUtc;
+            public DateTime LastFailureLogUtc;
+            public DateTime CaptureUntilUtc;
+            public HashSet<int> PreexistingProcessIds;
+            public bool SawAliveProcess;
+            public bool SawFileBusy;
+        }
 
         public MainForm(VaultManager manager, EventWaitHandle showEvent, EventWaitHandle exitEvent, bool startHidden)
         {
@@ -55,6 +71,20 @@ namespace FolderLock.UI
             _manager = manager;
             _fileVault = new FileVaultManager(manager);
             _recovery = new RecoveryManager(manager);
+            try
+            {
+                // Files protected by an older build did not have the UI index yet.
+                // Recovery records already know those paths, so use them to backfill.
+                foreach (RecoveryRecord record in _recovery.GetRecords())
+                {
+                    if (record != null && !record.IsFolder)
+                        _fileVault.RememberEncryptedFile(record.Path);
+                }
+            }
+            catch (Exception ex)
+            {
+                AppLog.Error("Seeding encrypted file list failed", ex);
+            }
             _showEvent = showEvent;
             _exitEvent = exitEvent;
             _startHidden = startHidden;
@@ -80,22 +110,13 @@ namespace FolderLock.UI
             Controls.Add(header);
 
             Label heading = new Label();
-            heading.Text = "受保护的文件夹";
+            heading.Text = "受保护的文件和文件夹";
             heading.Font = Theme.Font(12.5f, FontStyle.Bold);
             heading.ForeColor = Theme.Text;
             heading.BackColor = Theme.Bg;
             heading.AutoSize = true;
             heading.Location = new Point(24, 162);
             Controls.Add(heading);
-
-            Label subtitle = new Label();
-            subtitle.Text = "每次进入都需要密码；离开资源管理器后自动重新加密。";
-            subtitle.Font = Theme.Font(9f, FontStyle.Regular);
-            subtitle.ForeColor = Theme.Muted;
-            subtitle.BackColor = Theme.Bg;
-            subtitle.AutoSize = true;
-            subtitle.Location = new Point(25, 193);
-            Controls.Add(subtitle);
 
             _addButton = FlatButton.PrimaryButton("＋ 保护文件夹");
             _addButton.Bounds = new Rectangle(640 - 24 - 136, 154, 136, 38);
@@ -145,24 +166,6 @@ namespace FolderLock.UI
             Controls.Add(_empty);
             _empty.BringToFront();
 
-            _footer = new Label();
-            _footer.Text = "AES-256 加密 · 密码不保存 · 关闭管理界面后保护继续";
-            _footer.Font = Theme.Font(8.5f, FontStyle.Regular);
-            _footer.ForeColor = Theme.Muted;
-            _footer.BackColor = Theme.Bg;
-            _footer.AutoSize = false;
-            _footer.TextAlign = ContentAlignment.MiddleCenter;
-            Controls.Add(_footer);
-
-            _footer2 = new Label();
-            _footer2.Text = "锁定全部或关闭管理界面：右键点击系统托盘中的 FolderLock 图标";
-            _footer2.Font = Theme.Font(8.5f, FontStyle.Regular);
-            _footer2.ForeColor = Theme.MutedLight;
-            _footer2.BackColor = Theme.Bg;
-            _footer2.AutoSize = false;
-            _footer2.TextAlign = ContentAlignment.MiddleCenter;
-            Controls.Add(_footer2);
-
             _trayMenu = new ContextMenuStrip();
             _trayMenu.Font = Theme.Font(9f, FontStyle.Regular);
             ToolStripMenuItem openItem = new ToolStripMenuItem("打开 FolderLock");
@@ -201,6 +204,9 @@ namespace FolderLock.UI
             _monitor.AutoLockFailed += OnAutoLockFailed;
             _manager.Changed += OnManagerChanged;
 
+            _shellTimer = new System.Windows.Forms.Timer();
+            _shellTimer.Interval = 450;
+            _shellTimer.Tick += delegate { ProcessPendingShellCommands(); ProcessFileAutoLocks(); };
             Shown += OnShownHandler;
             FormClosing += OnFormClosingHandler;
             FormClosed += OnFormClosedHandler;
@@ -230,13 +236,13 @@ namespace FolderLock.UI
             _started = true;
             RefreshList();
             _monitor.Start();
-            bool launchHidden = _startHidden;
+            _shellTimer.Start();
             try
             {
                 BeginInvoke(new MethodInvoker(delegate
                 {
                     RunStartupRecovery();
-                    if (!launchHidden) ProcessPendingShellCommands();
+                    ProcessPendingShellCommands();
                 }));
             }
             catch { }
@@ -256,7 +262,7 @@ namespace FolderLock.UI
 
         private void LayoutContent()
         {
-            if (_list == null || _footer == null) return;
+            if (_list == null) return;
             int margin = 24;
             int contentWidth = Math.Max(400, ClientSize.Width - margin * 2);
             const int buttonGap = 6;
@@ -272,12 +278,8 @@ namespace FolderLock.UI
             _websiteButton.Left = _addFileButton.Left - _websiteButton.Width - buttonGap;
             _recoveryButton.Left = _websiteButton.Left - _recoveryButton.Width - buttonGap;
 
-            int footer2Top = Math.Max(652, ClientSize.Height - 48);
-            _footer2.Bounds = new Rectangle(margin, footer2Top, contentWidth, 24);
-            _footer.Bounds = new Rectangle(margin, footer2Top - 24, contentWidth, 24);
-
-            int listTop = 224;
-            int listHeight = Math.Max(200, footer2Top - 24 - 12 - listTop);
+            int listTop = 208;
+            int listHeight = Math.Max(200, ClientSize.Height - margin - 12 - listTop);
             _list.Bounds = new Rectangle(margin, listTop, contentWidth, listHeight);
             _empty.Bounds = _list.Bounds;
             LayoutCards();
@@ -304,6 +306,16 @@ namespace FolderLock.UI
         {
             if (IsDisposed) return;
             string[] paths = _manager.GetProtectedPaths();
+            List<string> files = new List<string>(_fileVault.GetEncryptedFilePaths());
+            foreach (string trackedFile in _fileVault.GetUnlockedFilePaths())
+            {
+                bool known = false;
+                foreach (string existing in files)
+                {
+                    if (String.Equals(existing, trackedFile, StringComparison.OrdinalIgnoreCase)) { known = true; break; }
+                }
+                if (!known) files.Add(trackedFile);
+            }
             _list.SuspendLayout();
             try
             {
@@ -325,54 +337,70 @@ namespace FolderLock.UI
                     _toolTip.SetToolTip(card, path);
                     _list.Controls.Add(card);
                 }
+                foreach (string file in files)
+                {
+                    VaultStatus status;
+                    if (!FsUtil.PathExists(file)) status = VaultStatus.Missing;
+                    else if (_fileVault.HasActiveSession(file)) status = VaultStatus.Unlocked;
+                    else if (_fileVault.HasPendingUnlockRecord(file)) status = VaultStatus.Unclean;
+                    else status = VaultStatus.Locked;
+                    VaultCard card = new VaultCard(file, status, true);
+                    card.UnlockRequested += OnUnlockRequested;
+                    card.RelockRequested += OnRelockRequested;
+                    card.RemoveRequested += OnRemoveRequested;
+                    card.RecoverRequested += OnRecoverRequested;
+                    card.RemoveMissingRequested += OnRemoveMissingRequested;
+                    _toolTip.SetToolTip(card, file);
+                    _list.Controls.Add(card);
+                }
             }
             finally { _list.ResumeLayout(); }
 
-            bool empty = paths.Length == 0;
+            bool empty = paths.Length == 0 && files.Count == 0;
             _list.Visible = !empty;
             _empty.Visible = empty;
             if (empty) _empty.BringToFront();
             LayoutCards();
-            if (GuardRuntime.IsServiceRunning())
-            {
-                _footer.Text = "AES-256 加密 · 密码不保存 · 后台守护服务运行中";
-                _footer2.Text = "关闭管理界面后保护继续；再次运行 FolderLock 可重新打开界面";
-            }
-            else
-            {
-                _footer.Text = "AES-256 加密 · 密码不保存 · 关闭管理界面后保护继续";
-                _footer2.Text = "锁定全部或关闭管理界面：右键点击系统托盘中的 FolderLock 图标";
-            }
         }
 
         private void OnUnlockRequested(object sender, EventArgs e)
         {
             VaultCard card = sender as VaultCard;
-            if (card != null) UnlockAndOpen(card.FolderPath);
+            if (card == null) return;
+            if (card.IsFile) UnlockFileContainer(card.FolderPath);
+            else UnlockAndOpen(card.FolderPath);
         }
 
         private void OnRelockRequested(object sender, EventArgs e)
         {
             VaultCard card = sender as VaultCard;
-            if (card != null) LockNow(card.FolderPath);
+            if (card == null) return;
+            if (card.IsFile) LockFileNow(card.FolderPath);
+            else LockNow(card.FolderPath);
         }
 
         private void OnRemoveRequested(object sender, EventArgs e)
         {
             VaultCard card = sender as VaultCard;
-            if (card != null) RemoveFolder(card.FolderPath, card.Status);
+            if (card == null) return;
+            if (card.IsFile) RemoveFileProtection(card.FolderPath);
+            else RemoveFolder(card.FolderPath, card.Status);
         }
 
         private void OnRecoverRequested(object sender, EventArgs e)
         {
             VaultCard card = sender as VaultCard;
-            if (card != null) ShowRecovery(card.FolderPath);
+            if (card == null) return;
+            if (card.IsFile) RecoverFileProtection(card.FolderPath);
+            else ShowRecovery(card.FolderPath);
         }
 
         private void OnRemoveMissingRequested(object sender, EventArgs e)
         {
             VaultCard card = sender as VaultCard;
-            if (card != null) RemoveMissingRecord(card.FolderPath);
+            if (card == null) return;
+            if (card.IsFile) RemoveMissingFileRecord(card.FolderPath);
+            else RemoveMissingRecord(card.FolderPath);
         }
 
         private void UnlockAndOpen(string folder)
@@ -399,11 +427,24 @@ namespace FolderLock.UI
                         "这个文件夹已加密。输入正确密码后会解密并自动打开；\n离开资源管理器后，它会自动重新锁定。",
                         folder, "密码", false, false, "解锁并打开", "",
                         delegate(string pwd, string unused) { _manager.Unlock(folder, pwd); },
-                        showRecovery: true);
+                        showRecovery: true,
+                        removeText: "移除保护",
+                        removeAttempt: delegate(string pwd, string unused) { _manager.RemoveProtection(folder, pwd); },
+                        removeConfirmation: "移除保护后，文件夹中的内容将被解密并保持未加密状态，并且不再需要密码。\n\n此操作不可撤销，确定要移除保护吗？");
                     prompt.RecoveryRequested += delegate { ShowFindPassword(prompt, folder); };
                     if (prompt.ShowDialog(this) == DialogResult.OK)
                     {
-                        AppLog.Info("Unlocked " + folder);
+                        if (prompt.ProtectionRemoved)
+                        {
+                            AppLog.Info("Removed protection " + folder);
+                            _recovery.RemoveForPath(folder);
+                            try { _tray.ShowBalloonTip(2600, "FolderLock", "已移除保护，文件夹现在可以自由访问。", ToolTipIcon.Info); } catch { }
+                        }
+                        else
+                        {
+                            AppLog.Info("Unlocked " + folder);
+                        }
+                        RefreshList();
                         LaunchFolder(folder);
                     }
                 }
@@ -461,6 +502,89 @@ namespace FolderLock.UI
             }
         }
 
+        private void LockFileNow(string container)
+        {
+            try
+            {
+                if (!_fileVault.HasActiveSession(container)) return;
+                UseWaitCursor = true;
+                Cursor = Cursors.WaitCursor;
+                Refresh();
+                _fileVault.RelockFile(container);
+                ForgetFileAutoLock(container);
+                _tray.ShowBalloonTip(2200, "FolderLock", "已重新锁定文件：" + container, ToolTipIcon.Info);
+            }
+            catch (Exception ex)
+            {
+                AppLog.Error("Manual file relock failed for " + container, ex);
+                MessageBox.Show(this, "无法重新锁定文件。请先关闭正在使用该文件的程序后重试。\n\n" + container +
+                    "\n\n" + ex.Message, "FolderLock", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            }
+            finally
+            {
+                UseWaitCursor = false;
+                Cursor = Cursors.Default;
+                RefreshList();
+            }
+        }
+
+        private void RemoveFileProtection(string container)
+        {
+            try
+            {
+                PromptDialog prompt = new PromptDialog(
+                    "移除文件保护",
+                    "移除保护后，文件会保持未加密状态，并且不再需要密码。\n请输入密码确认移除保护。",
+                    container, "密码", false, false, "确认移除",
+                    "此操作不可撤销，文件之后将不受 FolderLock 保护。",
+                    delegate(string pwd, string unused) { _fileVault.RemoveFileProtection(container, pwd); },
+                    showRecovery: true);
+                prompt.RecoveryRequested += delegate { ShowFindPassword(prompt, container); };
+                if (prompt.ShowDialog(this) == DialogResult.OK)
+                {
+                    AppLog.Info("Removed file protection " + container);
+                    ForgetFileAutoLock(container);
+                    _recovery.RemoveForPath(container);
+                    _tray.ShowBalloonTip(2200, "FolderLock", "已移除文件保护，原文件现在可以自由使用。", ToolTipIcon.Info);
+                    RefreshList();
+                }
+            }
+            catch (Exception ex)
+            {
+                AppLog.Error("Remove file protection failed for " + container, ex);
+                MessageBox.Show(this, "无法移除文件保护：\n" + ex.Message, "FolderLock", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
+        }
+
+        private void RecoverFileProtection(string container)
+        {
+            if (_prompting.Contains(container)) return;
+            _prompting.Add(container);
+            try
+            {
+                PromptDialog prompt = new PromptDialog(
+                    "恢复文件保护",
+                    "上次没有正常退出，这个文件的临时明文仍未重新锁定。\n请输入原密码，把当前内容重新加密为一个新的 .flock 容器。",
+                    container, "文件：", "密码", false, false, "恢复保护", "",
+                    delegate(string pwd, string unused) { _fileVault.RecoverUncleanFile(container, pwd); },
+                    showRecovery: true);
+                prompt.RecoveryRequested += delegate { ShowFindPassword(prompt, container); };
+                if (prompt.ShowDialog(this) == DialogResult.OK)
+                {
+                    AppLog.Info("Re-locked uncleaned file " + container);
+                    ForgetFileAutoLock(container);
+                    _tray.ShowBalloonTip(2600, "FolderLock", "已重新锁定文件：" + container, ToolTipIcon.Info);
+                    RefreshList();
+                }
+            }
+            catch (Exception ex)
+            {
+                AppLog.Error("Recover file protection failed for " + container, ex);
+                MessageBox.Show(this, "恢复文件保护失败：\n" + ex.Message, "FolderLock", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
+            finally { _prompting.Remove(container); }
+        }
+
         private void RemoveFolder(string folder, VaultStatus status)
         {
             if (status == VaultStatus.Unclean) { ShowRecovery(folder); return; }
@@ -506,6 +630,26 @@ namespace FolderLock.UI
             catch (Exception ex)
             {
                 AppLog.Error("Remove missing record failed for " + folder, ex);
+                MessageBox.Show(this, "无法移除记录：\n" + ex.Message, "FolderLock", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
+        }
+
+        private void RemoveMissingFileRecord(string container)
+        {
+            DialogResult answer = MessageBox.Show(this,
+                "这个加密文件已经不存在：\n" + container + "\n\n是否从 FolderLock 的受保护列表中移除这条记录？",
+                "FolderLock", MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2);
+            if (answer != DialogResult.Yes) return;
+            try
+            {
+                _fileVault.ForgetEncryptedFile(container);
+                ForgetFileAutoLock(container);
+                _recovery.RemoveForPath(container);
+                RefreshList();
+            }
+            catch (Exception ex)
+            {
+                AppLog.Error("Remove missing encrypted file record failed for " + container, ex);
                 MessageBox.Show(this, "无法移除记录：\n" + ex.Message, "FolderLock", MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
         }
@@ -697,40 +841,309 @@ namespace FolderLock.UI
                     throw new VaultOperationException("这不是 FolderLock 加密文件（扩展名必须是 .flock）。");
                 if (!File.Exists(FsUtil.Long(norm)))
                     throw new VaultOperationException("加密文件不存在： " + norm);
+                if (_fileVault.HasActiveSession(norm))
+                {
+                    string existingPlain = _fileVault.GetPlaintextPath(norm);
+                    if (!String.IsNullOrEmpty(existingPlain) && File.Exists(FsUtil.Long(existingPlain)))
+                    {
+                        OpenDecryptedFile(norm, existingPlain);
+                        return;
+                    }
+                }
                 string restoredPath = null;
                 PromptDialog prompt = new PromptDialog(
                     "解锁文件",
-                    "这个文件已加密。输入正确密码后会恢复原文件并自动打开；\n解密完成后，.flock 加密容器会被移除。",
+                    "这个文件已加密。输入正确密码后会临时恢复原文件并打开；\n文件仍受保护，关闭正在使用它的程序后会自动重新锁定。",
                     norm, "文件：", "密码", false, false, "解锁并打开", "",
                     delegate(string pwd, string confirm) { restoredPath = _fileVault.UnlockFile(norm, pwd); },
-                    showRecovery: true);
+                    showRecovery: true,
+                    removeText: "移除保护",
+                    removeAttempt: delegate(string pwd, string unused) { restoredPath = _fileVault.RemoveFileProtection(norm, pwd); },
+                    removeConfirmation: "移除保护后，文件会被解密并保持未加密状态，并且不再需要密码。\n\n此操作不可撤销，确定要移除保护吗？");
                 prompt.RecoveryRequested += delegate { ShowFindPassword(prompt, norm); };
                 if (prompt.ShowDialog(this) == DialogResult.OK)
                 {
-                    AppLog.Info("Decrypted file " + norm + " -> " + restoredPath);
-                    _recovery.RemoveForPath(norm);
-                    if (!String.IsNullOrEmpty(restoredPath))
+                    if (prompt.ProtectionRemoved)
                     {
-                        try
-                        {
-                            ProcessStartInfo info = new ProcessStartInfo();
-                            info.FileName = restoredPath;
-                            info.UseShellExecute = true;
-                            Process.Start(info);
-                        }
-                        catch (Exception ex)
-                        {
-                            AppLog.Error("Could not open decrypted file " + restoredPath, ex);
-                            MessageBox.Show(this, "文件已经解密并恢复到原位置，但无法自动打开：\n\n" + restoredPath +
-                                "\n\n" + ex.Message, "FolderLock", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                        }
+                        AppLog.Info("Removed file protection " + norm);
+                        _recovery.RemoveForPath(norm);
+                        _tray.ShowBalloonTip(2600, "FolderLock", "已移除文件保护，原文件现在可以自由使用。", ToolTipIcon.Info);
                     }
+                    else
+                    {
+                    AppLog.Info("Decrypted file temporarily " + norm + " -> " + restoredPath);
+                    }
+                    RefreshList();
+                    if (!String.IsNullOrEmpty(restoredPath)) OpenDecryptedFile(prompt.ProtectionRemoved ? null : norm, restoredPath);
                 }
             }
             catch (Exception ex)
             {
                 AppLog.Error("Decrypt file flow failed for " + container, ex);
                 MessageBox.Show(this, "无法解密文件：\n" + ex.Message, "FolderLock", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
+        }
+
+        private void OpenDecryptedFile(string container, string restoredPath)
+        {
+            Process started = null;
+            HashSet<int> existingProcessIds = null;
+            try { existingProcessIds = SnapshotProcessIds(); } catch { }
+            try
+            {
+                ProcessStartInfo info = new ProcessStartInfo();
+                info.FileName = restoredPath;
+                info.UseShellExecute = true;
+                started = Process.Start(info);
+            }
+            catch (Exception ex)
+            {
+                AppLog.Error("Could not open decrypted file " + restoredPath, ex);
+                MessageBox.Show(this, "文件已经解密并恢复到原位置，但无法自动打开：\n\n" + restoredPath +
+                    "\n\n" + ex.Message, "FolderLock", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            }
+            if (!String.IsNullOrEmpty(container))
+            {
+                try { RegisterFileAutoLock(container, restoredPath, started, existingProcessIds); }
+                catch (Exception ex) { AppLog.Error("Registering file auto-relock failed for " + container, ex); }
+            }
+        }
+
+        private static HashSet<int> SnapshotProcessIds()
+        {
+            HashSet<int> ids = new HashSet<int>();
+            Process[] all = Process.GetProcesses();
+            for (int i = 0; i < all.Length; i++)
+            {
+                try { ids.Add(all[i].Id); } catch { }
+                try { all[i].Dispose(); } catch { }
+            }
+            return ids;
+        }
+
+        private void RegisterFileAutoLock(string container, string restoredPath, Process process, HashSet<int> existingProcessIds)
+        {
+            if (String.IsNullOrWhiteSpace(container) || !_fileVault.HasActiveSession(container)) return;
+            string norm = FsUtil.Normalize(container);
+            DateTime now = DateTime.UtcNow;
+            FileAutoLockWatch watch;
+            if (!_fileAutoLocks.TryGetValue(norm, out watch))
+            {
+                watch = new FileAutoLockWatch();
+                watch.ContainerPath = norm;
+                watch.StartedUtc = now;
+                watch.LastBusyUtc = now;
+                _fileAutoLocks[norm] = watch;
+            }
+            watch.PlaintextPath = restoredPath;
+            if (process != null) watch.Processes.Add(process);
+            watch.PreexistingProcessIds = existingProcessIds;
+            watch.CaptureUntilUtc = now.AddMilliseconds(4000);
+            AppLog.Info("Tracking auto-relock for decrypted file " + norm + " (startedProcess=" + (process != null) + ")");
+        }
+
+        private void ForgetFileAutoLock(string container)
+        {
+            if (String.IsNullOrWhiteSpace(container)) return;
+            string norm;
+            try { norm = FsUtil.Normalize(container); }
+            catch { return; }
+            FileAutoLockWatch watch;
+            if (!_fileAutoLocks.TryGetValue(norm, out watch)) return;
+            _fileAutoLocks.Remove(norm);
+            watch.PreexistingProcessIds = null;
+            for (int i = 0; i < watch.Processes.Count; i++)
+            {
+                try { watch.Processes[i].Dispose(); } catch { }
+            }
+        }
+
+        private void ForgetAllFileAutoLocks()
+        {
+            foreach (FileAutoLockWatch watch in new List<FileAutoLockWatch>(_fileAutoLocks.Values))
+            {
+                watch.PreexistingProcessIds = null;
+                for (int i = 0; i < watch.Processes.Count; i++)
+                {
+                    try { watch.Processes[i].Dispose(); } catch { }
+                }
+            }
+            _fileAutoLocks.Clear();
+        }
+
+        /// <summary>
+        /// Called from the shell timer. A decrypted file is left alone while the
+        /// program that opened it is alive or the file is still held open. Once
+        /// that use has ended, the .flock container is restored automatically.
+        /// If no editor process could be observed, wait until Explorer leaves the
+        /// folder and the short launch grace has elapsed.
+        /// </summary>
+        private void ProcessFileAutoLocks()
+        {
+            if (IsDisposed || _fileAutoLocks.Count == 0) return;
+            DateTime now = DateTime.UtcNow;
+            List<FileAutoLockWatch> snapshot = new List<FileAutoLockWatch>(_fileAutoLocks.Values);
+            for (int i = 0; i < snapshot.Count; i++)
+            {
+                FileAutoLockWatch watch = snapshot[i];
+                try
+                {
+                    if (!_fileVault.HasActiveSession(watch.ContainerPath))
+                    {
+                        ForgetFileAutoLock(watch.ContainerPath);
+                        continue;
+                    }
+                    if (watch.PreexistingProcessIds != null) CaptureNewProcesses(watch, now);
+                    bool alive = false;
+                    for (int p = 0; p < watch.Processes.Count; p++)
+                    {
+                        try
+                        {
+                            if (!watch.Processes[p].HasExited) { alive = true; break; }
+                        }
+                        catch { }
+                    }
+                    if (alive)
+                    {
+                        watch.SawAliveProcess = true;
+                        watch.LastBusyUtc = now;
+                        continue;
+                    }
+
+                    bool busy = false;
+                    try { busy = IsFileBusy(watch.PlaintextPath); }
+                    catch { busy = true; }
+                    if (busy)
+                    {
+                        watch.SawFileBusy = true;
+                        watch.LastBusyUtc = now;
+                        continue;
+                    }
+                    if (now - watch.LastBusyUtc < TimeSpan.FromMilliseconds(1200)) continue;
+                    if (now < watch.NextAttemptUtc) continue;
+
+                    if (!watch.SawAliveProcess && !watch.SawFileBusy)
+                    {
+                        string dir = null;
+                        try { dir = Path.GetDirectoryName(watch.PlaintextPath); } catch { }
+                        bool explorerStillVisible = _monitor.IsFolderVisible(dir);
+                        if (explorerStillVisible || now - watch.StartedUtc < TimeSpan.FromMilliseconds(3000)) continue;
+                    }
+
+                    try
+                    {
+                        _fileVault.RelockFile(watch.ContainerPath);
+                        AppLog.Info("Auto-relocked decrypted file " + watch.ContainerPath);
+                        ForgetFileAutoLock(watch.ContainerPath);
+                        try { _tray.ShowBalloonTip(2200, "FolderLock", "已自动重新锁定文件：" + watch.ContainerPath, ToolTipIcon.Info); } catch { }
+                        RefreshList();
+                    }
+                    catch (Exception ex)
+                    {
+                        watch.NextAttemptUtc = now.AddMilliseconds(900);
+                        if (now - watch.LastFailureLogUtc >= TimeSpan.FromSeconds(10))
+                        {
+                            watch.LastFailureLogUtc = now;
+                            AppLog.Error("Auto-relock failed for " + watch.ContainerPath, ex);
+                        }
+                    }
+                }
+                catch (Exception ex)
+                {
+                    AppLog.Error("File auto-relock check failed", ex);
+                }
+            }
+        }
+
+        private static bool IsFileBusy(string path)
+        {
+            if (String.IsNullOrEmpty(path)) return false;
+            try
+            {
+                if (!File.Exists(FsUtil.Long(path))) return false;
+                using (FileStream stream = new FileStream(FsUtil.Long(path), FileMode.Open, FileAccess.Read, FileShare.None))
+                {
+                    stream.Close();
+                }
+                return false;
+            }
+            catch (FileNotFoundException) { return false; }
+            catch (DirectoryNotFoundException) { return false; }
+            catch (IOException) { return true; }
+            catch (UnauthorizedAccessException) { return true; }
+        }
+
+        /// <summary>
+        /// ShellExecute can return null for packaged desktop editors even though
+        /// they create a new process (and a window) moments later. Capture those
+        /// new processes for a few seconds so closing that editor still triggers
+        /// the automatic relock.
+        /// </summary>
+        private static void CaptureNewProcesses(FileAutoLockWatch watch, DateTime now)
+        {
+            if (now > watch.CaptureUntilUtc)
+            {
+                watch.PreexistingProcessIds = null;
+                return;
+            }
+            Process[] all = Process.GetProcesses();
+            for (int i = 0; i < all.Length; i++)
+            {
+                Process candidate = all[i];
+                bool keep = false;
+                try
+                {
+                    int id = candidate.Id;
+                    if (watch.PreexistingProcessIds.Contains(id)) continue;
+                    bool alreadyTracked = false;
+                    for (int j = 0; j < watch.Processes.Count; j++)
+                    {
+                        try { if (watch.Processes[j].Id == id) { alreadyTracked = true; break; } }
+                        catch { }
+                    }
+                    if (alreadyTracked) continue;
+                    string name = candidate.ProcessName;
+                    if (String.IsNullOrEmpty(name) || String.Equals(name, "FolderLock", StringComparison.OrdinalIgnoreCase)) continue;
+                    string title = "";
+                    try { title = candidate.MainWindowTitle ?? ""; } catch { }
+                    string fileName = null;
+                    try { fileName = Path.GetFileName(watch.PlaintextPath); } catch { }
+                    bool titleMatch = !String.IsNullOrEmpty(fileName) && !String.IsNullOrEmpty(title) &&
+                        title.IndexOf(fileName, StringComparison.OrdinalIgnoreCase) >= 0;
+                    bool shell = String.Equals(name, "explorer", StringComparison.OrdinalIgnoreCase) ||
+                        String.Equals(name, "ApplicationFrameHost", StringComparison.OrdinalIgnoreCase) ||
+                        String.Equals(name, "ShellExperienceHost", StringComparison.OrdinalIgnoreCase) ||
+                        String.Equals(name, "StartMenuExperienceHost", StringComparison.OrdinalIgnoreCase) ||
+                        String.Equals(name, "SearchHost", StringComparison.OrdinalIgnoreCase) ||
+                        String.Equals(name, "RuntimeBroker", StringComparison.OrdinalIgnoreCase) ||
+                        String.Equals(name, "TextInputHost", StringComparison.OrdinalIgnoreCase) ||
+                        String.Equals(name, "conhost", StringComparison.OrdinalIgnoreCase) ||
+                        String.Equals(name, "dllhost", StringComparison.OrdinalIgnoreCase) ||
+                        String.Equals(name, "sihost", StringComparison.OrdinalIgnoreCase) ||
+                        String.Equals(name, "taskhostw", StringComparison.OrdinalIgnoreCase) ||
+                        String.Equals(name, "Widgets", StringComparison.OrdinalIgnoreCase) ||
+                        String.Equals(name, "WidgetService", StringComparison.OrdinalIgnoreCase) ||
+                        String.Equals(name, "smartscreen", StringComparison.OrdinalIgnoreCase) ||
+                        String.Equals(name, "SecurityHealthSystray", StringComparison.OrdinalIgnoreCase);
+                    if (shell && !titleMatch) continue;
+                    if (watch.Processes.Count > 0 && !titleMatch)
+                    {
+                        bool sameName = false;
+                        for (int j = 0; j < watch.Processes.Count; j++)
+                        {
+                            try
+                            {
+                                if (String.Equals(watch.Processes[j].ProcessName, name, StringComparison.OrdinalIgnoreCase)) { sameName = true; break; }
+                            }
+                            catch { }
+                        }
+                        if (!sameName) continue;
+                    }
+                    watch.Processes.Add(candidate);
+                    keep = true;
+                }
+                catch { }
+                finally { if (!keep) { try { candidate.Dispose(); } catch { } } }
             }
         }
 
@@ -892,6 +1305,11 @@ namespace FolderLock.UI
                     ShowRecovery(path);
                 }
             }
+            foreach (string file in _fileVault.GetPendingUnlockFilePaths())
+            {
+                any = true;
+                RecoverFileProtection(file);
+            }
             if (any) RefreshList();
         }
 
@@ -943,18 +1361,29 @@ namespace FolderLock.UI
                         failures.Add("• " + path + "：" + ex.Message);
                     }
                 }
+                foreach (string file in _fileVault.GetUnlockedFilePaths())
+                {
+                    if (!_fileVault.HasActiveSession(file)) continue;
+                    any = true;
+                    try { _fileVault.RelockFile(file); ForgetFileAutoLock(file); }
+                    catch (Exception ex)
+                    {
+                        AppLog.Error("Lock all files failed for " + file, ex);
+                        failures.Add("• " + file + "：" + ex.Message);
+                    }
+                }
                 UseWaitCursor = false;
                 Cursor = Cursors.Default;
                 RefreshList();
                 if (failures.Count > 0)
                 {
                     ShowMain();
-                    MessageBox.Show(this, "以下文件夹未能重新锁定：\n\n" + String.Join("\n", failures.ToArray()) +
-                        "\n\n请关闭正在使用其中文件的程序后重试。", "FolderLock", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    MessageBox.Show(this, "以下受保护对象未能重新锁定：\n\n" + String.Join("\n", failures.ToArray()) +
+                        "\n\n请关闭正在使用它们的程序后重试。", "FolderLock", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 }
                 else
                 {
-                    _tray.ShowBalloonTip(2200, "FolderLock", any ? "已锁定全部已解锁的文件夹。" : "当前没有已解锁的文件夹。", ToolTipIcon.Info);
+                    _tray.ShowBalloonTip(2200, "FolderLock", any ? "已锁定全部已解锁的文件夹和文件。" : "当前没有已解锁的文件夹或文件。", ToolTipIcon.Info);
                 }
             }
             catch (Exception ex)
@@ -962,7 +1391,7 @@ namespace FolderLock.UI
                 AppLog.Error("Lock all sessions failed", ex);
                 UseWaitCursor = false;
                 Cursor = Cursors.Default;
-                MessageBox.Show(this, "锁定全部文件夹时出错：\n" + ex.Message, "FolderLock", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                MessageBox.Show(this, "锁定全部对象时出错：\n" + ex.Message, "FolderLock", MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
         }
 
@@ -1017,7 +1446,12 @@ namespace FolderLock.UI
             string[] paths = _manager.GetProtectedPaths();
             List<string> unlocked = new List<string>();
             foreach (string p in paths) if (_manager.GetStatus(p) == VaultStatus.Unlocked) unlocked.Add(p);
-            if (unlocked.Count > 0)
+            List<string> unlockedFiles = new List<string>();
+            foreach (string f in _fileVault.GetUnlockedFilePaths())
+            {
+                if (_fileVault.HasActiveSession(f)) unlockedFiles.Add(f);
+            }
+            if (unlocked.Count > 0 || unlockedFiles.Count > 0)
             {
                 UseWaitCursor = true;
                 Cursor = Cursors.WaitCursor;
@@ -1033,13 +1467,22 @@ namespace FolderLock.UI
                         failures.Add("• " + p + "：" + ex.Message);
                     }
                 }
+                foreach (string f in unlockedFiles)
+                {
+                    try { _fileVault.RelockFile(f); ForgetFileAutoLock(f); }
+                    catch (Exception ex)
+                    {
+                        AppLog.Error("Exit file relock failed for " + f, ex);
+                        failures.Add("• " + f + "：" + ex.Message);
+                    }
+                }
                 UseWaitCursor = false;
                 Cursor = Cursors.Default;
                 if (failures.Count > 0)
                 {
                     ShowMain();
-                    MessageBox.Show(this, "退出前无法重新锁定以下文件夹：\n\n" + String.Join("\n", failures.ToArray()) +
-                        "\n\n请关闭正在使用这些文件夹内文件的程序，然后重试退出。", "FolderLock", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    MessageBox.Show(this, "退出前无法重新锁定以下受保护对象：\n\n" + String.Join("\n", failures.ToArray()) +
+                        "\n\n请关闭正在使用这些对象的程序，然后重试退出。", "FolderLock", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                     RefreshList();
                     return;
                 }
@@ -1066,6 +1509,28 @@ namespace FolderLock.UI
             if (e.CloseReason == CloseReason.UserClosing && !_exiting)
             {
                 e.Cancel = true;
+                List<string> remainingFiles = new List<string>();
+                foreach (string file in _fileVault.GetUnlockedFilePaths())
+                {
+                    if (!_fileVault.HasActiveSession(file)) continue;
+                    try { _fileVault.RelockFile(file); ForgetFileAutoLock(file); }
+                    catch (Exception ex)
+                    {
+                        AppLog.Error("Window-close file relock failed for " + file, ex);
+                        remainingFiles.Add(file);
+                    }
+                }
+                if (remainingFiles.Count > 0)
+                {
+                    ShowMain();
+                    RefreshList();
+                    MessageBox.Show(this, "关闭管理界面前无法自动重新锁定以下文件：\n\n" +
+                        String.Join("\n", remainingFiles.ToArray()) +
+                        "\n\n请关闭正在使用这些文件的程序，然后在主界面点击“立即锁定”或稍后重试关闭。",
+                        "FolderLock", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    return;
+                }
+                RefreshList();
                 Hide();
                 if (!_trayHintShown)
                 {
@@ -1081,6 +1546,12 @@ namespace FolderLock.UI
                 {
                     try { if (_manager.GetStatus(p) == VaultStatus.Unlocked) _manager.Relock(p); }
                     catch (Exception ex) { AppLog.Error("Shutdown relock failed for " + p, ex); }
+                }
+                foreach (string file in _fileVault.GetUnlockedFilePaths())
+                {
+                    if (!_fileVault.HasActiveSession(file)) continue;
+                    try { _fileVault.RelockFile(file); ForgetFileAutoLock(file); }
+                    catch (Exception ex) { AppLog.Error("Shutdown file relock failed for " + file, ex); }
                 }
                 _exiting = true;
             }
@@ -1099,7 +1570,10 @@ namespace FolderLock.UI
                 _showRegistration = null;
             }
             _manager.Changed -= OnManagerChanged;
+            try { _shellTimer.Stop(); _shellTimer.Dispose(); } catch { }
             try { _monitor.Dispose(); } catch (Exception ex) { AppLog.Error("Stopping monitor failed", ex); }
+            ForgetAllFileAutoLocks();
+            try { _fileVault.DisposeSessions(); } catch (Exception ex) { AppLog.Error("Disposing file sessions failed", ex); }
             try { _manager.Dispose(); } catch (Exception ex) { AppLog.Error("Disposing manager failed", ex); }
             _toolTip.Dispose();
             try { _tray.Visible = false; _tray.Dispose(); } catch { }

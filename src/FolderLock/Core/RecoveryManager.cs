@@ -34,6 +34,7 @@ namespace FolderLock.Core
         public RecoveryRecord Record;
         public string RecoveryCode;
         public string Url;
+        public string Token = "";
     }
 
     /// <summary>
@@ -320,6 +321,7 @@ namespace FolderLock.Core
             RecoveryTicket ticket = new RecoveryTicket();
             ticket.Record = record;
             ticket.RecoveryCode = formatted;
+            ticket.Token = token;
             string pageUrl = RecoveryPageBaseUrl;
             string localPage = Environment.GetEnvironmentVariable("FOLDERLOCK_RECOVERY_BASE_URL");
             if (!String.IsNullOrWhiteSpace(localPage)) pageUrl = localPage.Trim();

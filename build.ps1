@@ -17,7 +17,6 @@ $manifest = Join-Path $root 'src\FolderLock\app.manifest'
 $outExe = Join-Path $outDir 'FolderLock.exe'
 $icon = Join-Path $root 'src\FolderLock\Resources\FolderLock.ico'
 $brandMark = Join-Path $root 'src\FolderLock\Resources\BrandMark.png'
-
 & $csc /nologo /target:winexe /platform:anycpu /codepage:65001 /optimize+ `
     "/win32manifest:$manifest" `
     "/win32icon:$icon" `

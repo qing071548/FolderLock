@@ -17,11 +17,13 @@ namespace FolderLock.UI
         private readonly CheckBox _savedBox;
         private readonly FlatButton _done;
         private readonly FlatButton _copy;
+        private string _qrUrl;
 
         public RecoveryTicketDialog(RecoveryTicket ticket)
         {
             if (ticket == null) throw new ArgumentNullException("ticket");
             _ticket = ticket;
+            _qrUrl = RecoveryPageCatalog.BuildTicketUrl(ticket.Token);
             AutoScaleDimensions = new SizeF(96F, 96F);
             AutoScaleMode = AutoScaleMode.Dpi;
             FormBorderStyle = FormBorderStyle.FixedDialog;
@@ -30,31 +32,32 @@ namespace FolderLock.UI
             ShowInTaskbar = false;
             ShowIcon = false;
             StartPosition = FormStartPosition.CenterParent;
-            BackColor = Color.White;
+            BackColor = Theme.Bg;
             Font = Theme.Font(9.5f, FontStyle.Regular);
             Text = "FolderLock · 保存手机找回凭证";
             DoubleBuffered = true;
 
             DialogHeader header = new DialogHeader();
-            header.Title = "保存手机找回凭证";
+            header.Title = "保存找回凭证";
             Controls.Add(header);
 
             int left = 28, contentW = 444;
             int y = header.Bottom + 14;
-            Label desc = MakeLabel("用手机浏览器或相机扫描下面的二维码，在手机浏览器中打开找回密码页面。可点“保存到手机”，也可以截屏保存或收藏页面。", 9.5f, Theme.Muted);
+            string descText = "用手机浏览器扫描下方二维码，在手机中打开找回密码页面。页面在广域网上通过 HTTPS 提供，手机能上网即可，无需与电脑连接同一 Wi‑Fi 或保持电脑开机。页面中可点“保存到手机”，也可以截屏保存或加入浏览器收藏。";
+            Label desc = MakeLabel(descText, 9.5f, Theme.Muted);
             int h = MeasureLabel(desc.Text, desc.Font, contentW);
             desc.Bounds = new Rectangle(left, y, contentW, h);
             Controls.Add(desc);
             y += h + 10;
 
-            Bitmap qr = BuildQrBitmap(ticket.Url);
+            Bitmap qr = BuildQrBitmap(_qrUrl);
             Panel qrCard = new Panel();
             qrCard.BackColor = Color.White;
             qrCard.Bounds = new Rectangle((500 - 292) / 2, y, 292, 292);
             qrCard.Paint += delegate(object s, PaintEventArgs e)
             {
                 e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
-                Theme.DrawRounded(e.Graphics, new RectangleF(0.5f, 0.5f, 290.5f, 290.5f), 17f, Color.White, Theme.Border, 1.2f);
+                Theme.DrawRounded(e.Graphics, new RectangleF(0.5f, 0.5f, 290.5f, 290.5f), 17f, Color.White, Theme.Primary, 1.4f);
             };
             PictureBox qrBox = new PictureBox();
             qrBox.BackColor = Color.White;
@@ -73,17 +76,23 @@ namespace FolderLock.UI
             y += 22 + 4;
 
             Label code = new Label();
-            code.Text = ticket.RecoveryCode;
+            string[] codeGroups = ticket.RecoveryCode.Split('-');
+            int splitAt = Math.Min(4, codeGroups.Length);
+            string codeLine1 = String.Join("-", codeGroups, 0, splitAt);
+            string codeLine2 = splitAt < codeGroups.Length
+                ? String.Join("-", codeGroups, splitAt, codeGroups.Length - splitAt) : "";
+            code.Text = codeLine2.Length > 0 ? codeLine1 + "\n" + codeLine2 : codeLine1;
             code.Font = new Font("Consolas", 14.5f, FontStyle.Bold, GraphicsUnit.Point);
-            code.ForeColor = Theme.Text;
+            code.ForeColor = Theme.PrimaryLight;
             code.BackColor = Theme.PrimarySoft;
             code.AutoSize = false;
             code.TextAlign = ContentAlignment.MiddleCenter;
             code.UseMnemonic = false;
             code.AccessibleName = "找回密码";
-            code.Bounds = new Rectangle(left, y, contentW, 46);
+            int codeH = Math.Max(62, code.GetPreferredSize(new Size(contentW, 0)).Height + 4);
+            code.Bounds = new Rectangle(left, y, contentW, codeH);
             Controls.Add(code);
-            y += 46 + 8;
+            y += codeH + 8;
 
             Label hint = MakeLabel("这串找回密码不会上传，也不会保存在软件里。以后在主界面或密码输入框点“找回密码”，输入它就能重设新密码；找回成功后会生成一份新的找回密码，旧凭证随即失效。", 8.5f, Theme.Muted);
             h = MeasureLabel(hint.Text, hint.Font, contentW);
@@ -92,16 +101,16 @@ namespace FolderLock.UI
             y += h + 8;
 
             _savedBox = new CheckBox();
-            _savedBox.Text = "我已截屏保存，或已将页面收藏/保存到手机";
+            _savedBox.Text = "我已截屏保存，或已收藏到手机";
             _savedBox.Font = Theme.Font(9.5f, FontStyle.Bold);
             _savedBox.ForeColor = Theme.Text;
-            _savedBox.BackColor = Color.White;
+            _savedBox.BackColor = Theme.Bg;
             _savedBox.AutoSize = true;
             _savedBox.Cursor = Cursors.Hand;
             _savedBox.Location = new Point(left, y);
             _savedBox.CheckedChanged += delegate { _done.Enabled = _savedBox.Checked; };
             Controls.Add(_savedBox);
-            y += 30 + 8;
+            y += _savedBox.GetPreferredSize(Size.Empty).Height + 6;
 
             FlatButton open = FlatButton.SoftButton("打开凭证页面");
             open.Bounds = new Rectangle(left, y, 132, 40);
@@ -137,6 +146,19 @@ namespace FolderLock.UI
                 Close();
             };
             Controls.Add(_done);
+
+            int openW = open.FitWidth(132);
+            int copyW = _copy.FitWidth(132);
+            int doneW = _done.FitWidth(88);
+            open.Bounds = new Rectangle(left, y, openW, 40);
+            _copy.Bounds = new Rectangle(open.Right + 8, y, copyW, 40);
+            _done.Bounds = new Rectangle(left + contentW - doneW, y, doneW, 40);
+            if (_copy.Right + 8 > _done.Left)
+            {
+                _copy.Bounds = new Rectangle(left, y + 48, copyW, 40);
+                _done.Bounds = new Rectangle(left + contentW - doneW, y + 48, doneW, 40);
+                y += 48;
+            }
             y += 40 + 22;
 
             ClientSize = new Size(500, y);
@@ -160,7 +182,7 @@ namespace FolderLock.UI
         {
             try
             {
-                Process.Start(new ProcessStartInfo { FileName = _ticket.Url, UseShellExecute = true });
+                Process.Start(new ProcessStartInfo { FileName = _qrUrl, UseShellExecute = true });
             }
             catch (Exception ex)
             {
@@ -195,7 +217,7 @@ namespace FolderLock.UI
             l.Text = text;
             l.Font = Theme.Font(size, FontStyle.Regular);
             l.ForeColor = color;
-            l.BackColor = Color.White;
+            l.BackColor = Theme.Bg;
             l.AutoSize = false;
             l.UseMnemonic = false;
             return l;
@@ -214,6 +236,7 @@ namespace FolderLock.UI
         private readonly RecoveryManager _recovery;
         private readonly List<RecoveryRecord> _records = new List<RecoveryRecord>();
         private readonly ComboBox _recordCombo;
+        private readonly Label _recordPath;
         private readonly RoundedTextBox _codeBox;
         private readonly RoundedTextBox _newBox;
         private readonly RoundedTextBox _confirmBox;
@@ -236,7 +259,7 @@ namespace FolderLock.UI
             ShowInTaskbar = false;
             ShowIcon = false;
             StartPosition = FormStartPosition.CenterParent;
-            BackColor = Color.White;
+            BackColor = Theme.Bg;
             Font = Theme.Font(9.5f, FontStyle.Regular);
             Text = "FolderLock · 找回密码";
             DoubleBuffered = true;
@@ -266,7 +289,7 @@ namespace FolderLock.UI
                 empty.Text = msg;
                 empty.Font = Theme.Font(10f, FontStyle.Regular);
                 empty.ForeColor = Theme.Text;
-                empty.BackColor = Color.White;
+                empty.BackColor = Theme.Bg;
                 empty.AutoSize = false;
                 empty.UseMnemonic = false;
                 int eh = RecoveryTicketDialog.MeasureLabel(msg, empty.Font, contentW);
@@ -274,7 +297,8 @@ namespace FolderLock.UI
                 Controls.Add(empty);
                 y += eh + 18;
                 FlatButton close = FlatButton.PrimaryButton("知道了");
-                close.Bounds = new Rectangle(left + contentW - 120, y, 120, 40);
+                int closeW = close.FitWidth(120);
+                close.Bounds = new Rectangle(left + contentW - closeW, y, closeW, 40);
                 close.Radius = 11;
                 close.DialogResult = DialogResult.Cancel;
                 Controls.Add(close);
@@ -293,15 +317,17 @@ namespace FolderLock.UI
 
             Label choiceLabel = MakeBody("选择要找回的对象", 9.5f, Theme.Text);
             choiceLabel.Font = Theme.Font(9.5f, FontStyle.Bold);
-            choiceLabel.Bounds = new Rectangle(left, y, contentW, 22);
+            int choiceLabelH = Math.Max(22, TextRenderer.MeasureText(choiceLabel.Text, choiceLabel.Font).Height + 2);
+            choiceLabel.Bounds = new Rectangle(left, y, contentW, choiceLabelH);
             Controls.Add(choiceLabel);
-            y += 24;
+            y += choiceLabelH + 2;
             _recordCombo = new ComboBox();
             _recordCombo.DropDownStyle = ComboBoxStyle.DropDownList;
             _recordCombo.Font = Theme.Font(9.5f, FontStyle.Regular);
-            _recordCombo.ForeColor = Theme.Text;
-            _recordCombo.BackColor = Color.White;
-            _recordCombo.Bounds = new Rectangle(left, y, contentW, 30);
+            _recordCombo.ForeColor = Theme.InputText;
+            _recordCombo.BackColor = Theme.InputBg;
+            int comboH = Math.Max(30, _recordCombo.PreferredHeight);
+            _recordCombo.Bounds = new Rectangle(left, y, contentW, comboH);
             _recordCombo.AccessibleName = "要找回的对象";
             int selected = 0;
             for (int i = 0; i < _records.Count; i++)
@@ -315,13 +341,24 @@ namespace FolderLock.UI
                 dropW = Math.Max(contentW, TextRenderer.MeasureText(_recordCombo.Items[selected].ToString(), _recordCombo.Font).Width + 30);
             _recordCombo.DropDownWidth = dropW;
             Controls.Add(_recordCombo);
-            y += 30 + 14;
+            y += comboH + 5;
+
+            _recordPath = MakeBody("", 8f, Theme.MutedLight);
+            int pathH = 20;
+            foreach (RecoveryRecord r in _records)
+                pathH = Math.Max(pathH, RecoveryTicketDialog.MeasureLabel("完整路径：" + r.Path, _recordPath.Font, contentW));
+            _recordPath.Bounds = new Rectangle(left, y, contentW, pathH);
+            Controls.Add(_recordPath);
+            _recordCombo.SelectedIndexChanged += delegate { UpdateRecordPath(); };
+            UpdateRecordPath();
+            y += pathH + 12;
 
             Label codeLabel = MakeBody("找回密码", 9.5f, Theme.Text);
             codeLabel.Font = Theme.Font(9.5f, FontStyle.Bold);
-            codeLabel.Bounds = new Rectangle(left, y, contentW, 22);
+            int labelH = Math.Max(22, TextRenderer.MeasureText(codeLabel.Text, codeLabel.Font).Height + 2);
+            codeLabel.Bounds = new Rectangle(left, y, contentW, labelH);
             Controls.Add(codeLabel);
-            y += 24;
+            y += labelH + 2;
             _codeBox = new RoundedTextBox();
             _codeBox.Bounds = new Rectangle(left, y, contentW, 42);
             _codeBox.UseSystemPasswordChar = false;
@@ -330,15 +367,17 @@ namespace FolderLock.UI
             Controls.Add(_codeBox);
             y += 42 + 4;
             Label codeHint = MakeBody("找回密码共 26 位，可含连字符；请到手机找回密码页面查看。", 8.5f, Theme.MutedLight);
-            codeHint.Bounds = new Rectangle(left, y, contentW, 20);
+            int codeHintH = Math.Max(20, RecoveryTicketDialog.MeasureLabel(codeHint.Text, codeHint.Font, contentW));
+            codeHint.Bounds = new Rectangle(left, y, contentW, codeHintH);
             Controls.Add(codeHint);
-            y += 20 + 10;
+            y += codeHintH + 10;
 
             Label newLabel = MakeBody("新密码", 9.5f, Theme.Text);
             newLabel.Font = Theme.Font(9.5f, FontStyle.Bold);
-            newLabel.Bounds = new Rectangle(left, y, contentW, 22);
+            int newLabelH = Math.Max(22, TextRenderer.MeasureText(newLabel.Text, newLabel.Font).Height + 2);
+            newLabel.Bounds = new Rectangle(left, y, contentW, newLabelH);
             Controls.Add(newLabel);
-            y += 24;
+            y += newLabelH + 2;
             _newBox = new RoundedTextBox();
             _newBox.Bounds = new Rectangle(left, y, contentW, 42);
             _newBox.AccessibleName = "新密码";
@@ -348,9 +387,10 @@ namespace FolderLock.UI
 
             Label confirmLabel = MakeBody("确认新密码", 9.5f, Theme.Text);
             confirmLabel.Font = Theme.Font(9.5f, FontStyle.Bold);
-            confirmLabel.Bounds = new Rectangle(left, y, contentW, 22);
+            int confirmLabelH = Math.Max(22, TextRenderer.MeasureText(confirmLabel.Text, confirmLabel.Font).Height + 2);
+            confirmLabel.Bounds = new Rectangle(left, y, contentW, confirmLabelH);
             Controls.Add(confirmLabel);
-            y += 24;
+            y += confirmLabelH + 2;
             _confirmBox = new RoundedTextBox();
             _confirmBox.Bounds = new Rectangle(left, y, contentW, 42);
             _confirmBox.AccessibleName = "确认新密码";
@@ -362,7 +402,7 @@ namespace FolderLock.UI
             _showBox.Text = "显示新密码";
             _showBox.Font = Theme.Font(8.5f, FontStyle.Regular);
             _showBox.ForeColor = Theme.Muted;
-            _showBox.BackColor = Color.White;
+            _showBox.BackColor = Theme.Bg;
             _showBox.AutoSize = true;
             _showBox.Cursor = Cursors.Hand;
             Size ss = _showBox.GetPreferredSize(Size.Empty);
@@ -374,7 +414,7 @@ namespace FolderLock.UI
                 _confirmBox.UseSystemPasswordChar = hidden;
             };
             Controls.Add(_showBox);
-            y += 28;
+            y += ss.Height + 6;
 
             _hintText = "新密码至少 6 个字符。重设成功后请用新密码解锁，并保存新的手机找回凭证。";
             _error = MakeBody(_hintText, 9f, Theme.Muted);
@@ -393,6 +433,10 @@ namespace FolderLock.UI
             _ok.Radius = 11;
             _ok.Click += delegate { Submit(); };
             Controls.Add(_ok);
+            int okW = _ok.FitWidth(128);
+            int cancelW = _cancel.FitWidth(88);
+            _ok.Bounds = new Rectangle(left + contentW - okW, y, okW, 40);
+            _cancel.Bounds = new Rectangle(_ok.Left - 10 - cancelW, y, cancelW, 40);
             y += 40 + 24;
             ClientSize = new Size(500, y);
             AcceptButton = _ok;
@@ -475,6 +519,12 @@ namespace FolderLock.UI
             _error.Text = text;
         }
 
+        private void UpdateRecordPath()
+        {
+            RecordChoice choice = _recordCombo.SelectedItem as RecordChoice;
+            _recordPath.Text = choice == null ? "" : "完整路径：" + choice.Record.Path;
+        }
+
         private void SetBusy(bool busy)
         {
             _busy = busy;
@@ -500,7 +550,7 @@ namespace FolderLock.UI
             l.Text = text;
             l.Font = Theme.Font(size, FontStyle.Regular);
             l.ForeColor = color;
-            l.BackColor = Color.White;
+            l.BackColor = Theme.Bg;
             l.AutoSize = false;
             l.UseMnemonic = false;
             return l;
@@ -519,7 +569,10 @@ namespace FolderLock.UI
             public override string ToString()
             {
                 string kind = Record.IsFolder ? "文件夹" : "加密文件";
-                return kind + " · " + Record.Path;
+                string trimmed = (Record.Path ?? "").TrimEnd('\\', '/');
+                int slash = trimmed.LastIndexOfAny(new char[] { '\\', '/' });
+                string leaf = slash >= 0 ? trimmed.Substring(slash + 1) : trimmed;
+                return kind + " · " + leaf;
             }
         }
     }

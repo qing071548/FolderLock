@@ -51,6 +51,8 @@ namespace FolderLock.Interop
         private readonly Dictionary<string, DateTime> _lastFailureNotice = new Dictionary<string, DateTime>(StringComparer.OrdinalIgnoreCase);
         private readonly HashSet<string> _silentRelock = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         private readonly object _silentRelockGate = new object();
+        private readonly object _visibleFoldersGate = new object();
+        private string[] _visibleFolders = new string[0];
         private Thread _thread;
         private volatile bool _stopping;
         private bool _disposed;
@@ -72,6 +74,27 @@ namespace FolderLock.Interop
             _thread.Name = "FolderLock Explorer monitor";
             _thread.SetApartmentState(ApartmentState.STA);
             _thread.Start();
+        }
+
+        /// <summary>
+        /// Returns true while any Explorer window is currently showing the folder.
+        /// The snapshot is refreshed by the monitor thread on every scan.
+        /// </summary>
+        public bool IsFolderVisible(string folderPath)
+        {
+            if (String.IsNullOrWhiteSpace(folderPath)) return false;
+            try
+            {
+                string folder = FsUtil.Normalize(folderPath);
+                string[] snapshot;
+                lock (_visibleFoldersGate) snapshot = _visibleFolders;
+                for (int i = 0; i < snapshot.Length; i++)
+                {
+                    if (String.Equals(snapshot[i], folder, StringComparison.OrdinalIgnoreCase)) return true;
+                }
+            }
+            catch { }
+            return false;
         }
 
         /// <summary>
@@ -244,6 +267,10 @@ namespace FolderLock.Interop
                 List<string> stale = new List<string>();
                 foreach (string key in _blockedSeen) if (!currentBlocked.Contains(key)) stale.Add(key);
                 foreach (string key in stale) _blockedSeen.Remove(key);
+
+                string[] visible = new string[entries.Count];
+                for (int i = 0; i < entries.Count; i++) visible[i] = entries[i].Path;
+                lock (_visibleFoldersGate) _visibleFolders = visible;
 
                 ClearFinishedSilentRelocks(entries);
                 ProcessSessions(entries, now);

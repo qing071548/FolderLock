@@ -179,7 +179,7 @@ namespace FolderLock.Interop
 
             BackupFlockAssociationIfNeeded();
             changed |= EnsureVerb(EncryptFileVerb, "用 FolderLock 加密此文件", icon,
-                Quote(exe) + " --encrypt-file \"%1\"");
+                Quote(exe) + " --encrypt-file \"%1\"", "NOT System.FileExtension:=\".flock\"");
             changed |= EnsureVerb(EncryptFolderVerb, "用 FolderLock 加密此文件夹", icon,
                 Quote(exe) + " --encrypt-folder \"%1\"");
             changed |= EnsureVerb(EncryptBackgroundVerb, "用 FolderLock 加密当前文件夹", icon,
@@ -287,7 +287,7 @@ namespace FolderLock.Interop
             }
         }
 
-        private static bool EnsureVerb(string relativeKey, string label, string icon, string command)
+        private static bool EnsureVerb(string relativeKey, string label, string icon, string command, string appliesTo = null)
         {
             bool changed = false;
             using (RegistryKey key = Registry.CurrentUser.CreateSubKey(ClassesRoot + "\\" + relativeKey))
@@ -295,6 +295,7 @@ namespace FolderLock.Interop
                 changed |= SetString(key, "", label);
                 changed |= SetString(key, "Icon", icon);
                 changed |= SetString(key, "MultiSelectModel", "Single");
+                if (!String.IsNullOrEmpty(appliesTo)) changed |= SetString(key, "AppliesTo", appliesTo);
                 using (RegistryKey cmd = key.CreateSubKey("command"))
                 {
                     changed |= SetString(cmd, "", command);
@@ -320,7 +321,7 @@ namespace FolderLock.Interop
                 }
                 using (RegistryKey open = prog.CreateSubKey("shell\\open"))
                 {
-                    changed |= SetString(open, "", "用 FolderLock 解密并打开");
+                    changed |= SetString(open, "", "用FolderLock解密此文件(夹)");
                     using (RegistryKey cmd = open.CreateSubKey("command"))
                     {
                         changed |= SetString(cmd, "", Quote(exe) + " --unlock-file \"%1\"");
