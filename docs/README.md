@@ -162,10 +162,14 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\build.ps1
 - 右键菜单依赖当前用户注册表；在删除或移动 `gongj\FolderLock` 目录之前，请先运行 `uninstall-shell.bat` 与 `uninstall-service.bat`，否则可能留下失效的菜单项、`.flock` 关联或服务路径。Windows 11 的新版菜单可能把本软件的项收进“显示更多选项”。
 - 单文件加密可选择保存手机找回凭证；若未保存凭证，则没有密码找回、回收站或云端备份；加密后原文件被移除，`.flock` 被删除、损坏或密码遗失时无法恢复。请同时备份 `.flock` 和密码。
 
-## 官网界面：黑银金主题
+## 官网界面：黑银金主题与弱网优化
 
 - 官网三页（首页 `index.html`、使用说明 `guide.html`、手机找回密码 `recovery.html`）现在与桌面端一致，采用黑曜石底、拉丝银高光与香槟金强调色；原有页面结构和全部功能未变。
 - 样式分层：首页在原有样式后加载 `assets/css/obsidian.css`；使用说明页加载 `assets/css/obsidian.css` 与 `assets/css/obsidian-guide.css`；找回密码页加载 `assets/css/obsidian.css` 与 `assets/css/recovery-obsidian.css`，并同步更新 `theme-color` 为 `#080a0e`。
 - 官网品牌图 `assets/img/brandmark.png`、`assets/img/icon-256.png`、`assets/img/favicon.ico`、分享图 `assets/img/og-cover.png` 以及主界面/文件弹窗/解锁弹窗展示图均已换为新一代黑银金版本；证页二维码仍保持白底黑码以便扫码。
 - 响应式验证：首页、使用说明页和找回密码页在 1440×1000 桌面视口与 390×844 手机视口中没有页面级横向溢出；长路径、标题、按钮、说明、表格和加密示例文字均完整显示，无裁切或省略号。手机找回页的“保存到手机”“复制找回密码”按钮和 26 位找回密码在两行内完整显示。
-- 预览（当前本机）：`http://127.0.0.1:8767/index.html`。本轮官网黑银金改版**未上传 GitHub**，待确认后再发布。
+- 宣传视频下线：电脑端与手机端官网均不再包含影片区块、导航入口、播放器脚本/样式或任何视频资源请求；官网目录不再携带 `.bin` 视频文件，页面更轻量。
+- 弱网/断网可用：站点根目录新增 `sw.js` 与 `assets/js/sw-register.js`，首次访问成功后预缓存三页、核心样式/脚本、品牌图与 `offline.html`（共 20 项）。之后首页、使用说明和手机找回密码页可从本机缓存立即打开（即使服务端较慢或已断开连接）；没有缓存的页面在离线时显示中文离线说明。静态资源使用版本查询字符串更新缓存，下载/视频等大文件不会进入缓存。
+- 缓存版本为 `folderlock-shell-2026-12-26-01`；对 HTTP 本地预览（`127.0.0.1`）与 HTTPS GitHub Pages 均可用。要清除离线缓存，可在浏览器站点设置中删除站点数据，或提高 `sw.js` 的 `CACHE_NAME` 版本号。
+- 验证结果：真实 Chrome 首次访问后 Service Worker 成功激活并缓存 20 个核心资源；关闭本地 HTTP 服务器模拟断网后，使用说明页 300ms、手机找回页 122ms、首页 125ms 内从缓存完整打开，未缓存的页面在 124ms 内显示中文离线说明；恢复服务器后在线加载正常。
+- 预览（当前本机）：`http://127.0.0.1:8767/index.html`。本轮官方内容更新已同步至 GitHub Pages。

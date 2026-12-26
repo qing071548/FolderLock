@@ -423,46 +423,6 @@ h2 .dim, .dim { color: #e2ba6b !important; }
 .lightbox-close:hover { background: rgba(226, 186, 107, .25) !important; color: #fff5dd !important; }
 .toast { background: #f1e3c3 !important; color: #1a160d !important; box-shadow: 0 22px 46px -18px rgba(0, 0, 0, .9) !important; }
 
-/* ---------- Film player: dark glass shell around the dark video stage ---------- */
-.film-shell {
-  border-color: rgba(226, 186, 107, .24) !important;
-  background:
-    radial-gradient(110% 130% at 95% 0%, rgba(226, 186, 107, .15) 0%, rgba(226, 186, 107, 0) 55%),
-    radial-gradient(90% 120% at 0% 100%, rgba(166, 180, 201, .11) 0%, rgba(166, 180, 201, 0) 58%),
-    linear-gradient(140deg, rgba(22, 26, 34, .96) 0%, rgba(10, 13, 19, .95) 48%, rgba(30, 24, 15, .94) 100%) !important;
-  box-shadow:
-    0 44px 84px -36px rgba(0, 0, 0, .96),
-    0 18px 34px -22px rgba(0, 0, 0, .76),
-    inset 0 1px 0 rgba(255, 243, 214, .12) !important;
-}
-.film-shell::before {
-  background-image:
-    linear-gradient(rgba(197, 204, 216, .055) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(197, 204, 216, .055) 1px, transparent 1px) !important;
-}
-.film-orb--a {
-  background: radial-gradient(circle at 35% 35%, #8a7754 0%, #5e4b2f 46%, rgba(94, 75, 47, 0) 72%) !important;
-  opacity: .42 !important;
-}
-.film-orb--b {
-  background: radial-gradient(circle at 50% 45%, #7f8da2 0%, #495366 48%, rgba(73, 83, 102, 0) 74%) !important;
-  opacity: .32 !important;
-}
-.film-copy .eyebrow { background: rgba(226, 186, 107, .07) !important; border-color: rgba(226, 186, 107, .25) !important; }
-.film-copy h2 { color: #f6f2e8 !important; }
-.film-copy .text-gradient { background: linear-gradient(100deg, #e6ebf4 0%, #e6c27a 48%, #f9e5ae 100%) !important; }
-.film-lead, .film-sound-hint { color: #b3bac7 !important; }
-.film-sound-hint .icon { color: #e2ba6b !important; }
-.film-frame {
-  border-color: rgba(226, 186, 107, .28) !important;
-  background: linear-gradient(145deg, rgba(36, 40, 50, .96) 0%, rgba(9, 12, 18, .96) 100%) !important;
-  box-shadow:
-    0 42px 76px -34px rgba(0, 0, 0, .98),
-    0 20px 34px -22px rgba(0, 0, 0, .76),
-    inset 0 1px 0 rgba(255, 244, 214, .16) !important;
-}
-.film-noscript { color: #c8cbd5 !important; }
-
 /* ---------- Mobile refinements ---------- */
 @media (max-width: 700px) {
   .site-header.scrolled { background: rgba(8, 10, 14, .92) !important; }
